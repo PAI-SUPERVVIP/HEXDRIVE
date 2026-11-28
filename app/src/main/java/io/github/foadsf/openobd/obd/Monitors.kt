@@ -3,7 +3,33 @@ package io.github.foadsf.openobd.obd
 import java.util.Locale
 
 /** One I/M readiness monitor. [complete] is meaningless when [supported] is false. */
-data class Monitor(val name: String, val supported: Boolean, val complete: Boolean)
+data class Monitor(val name: String, val supported: Boolean, val complete: Boolean) {
+    /** Thai label for on-screen readiness lists; [name] stays English for the report. */
+    val display: String get() = MONITOR_TH[name] ?: name
+}
+
+/**
+ * Thai labels for readiness monitors, keyed by the English [Monitor.name].
+ * Only names [decodeReadiness] can produce belong here — pinned by PidLabelTest.
+ */
+val MONITOR_TH: Map<String, String> = mapOf(
+    "Misfire" to "การติดเครื่องยนต์สะดุด",
+    "Fuel system" to "ระบบเชื้อเพลิง",
+    "Components" to "อุปกรณ์ควบคุมมลพิษ",
+    "Catalyst" to "ตัวแปลงไอเสีย",
+    "Heated catalyst" to "ตัวแปลงไอเสียแบบให้ความร้อน",
+    "Evaporative system" to "ระบบระเหยน้ำมัน",
+    "Secondary air system" to "ระบบอากาศเสริม",
+    "A/C refrigerant" to "สารทำความเย็นเครื่องปรับอากาศ",
+    "Oxygen sensor" to "เซนเซอร์ออกซิเจน",
+    "Oxygen sensor heater" to "ฮีตเตอร์เซนเซอร์ออกซิเจน",
+    "EGR / VVT system" to "ระบบ EGR / VVT",
+    "NMHC catalyst" to "ตัวแปลงไอเสีย NMHC",
+    "NOx / SCR aftertreatment" to "ระบบบำบัด NOx / SCR",
+    "Boost pressure" to "แรงดันอัดเทอร์โบ",
+    "Exhaust gas sensor" to "เซนเซอร์ก๊าซไอเสีย",
+    "Particulate filter" to "ตัวกรองอนุภาค",
+)
 
 data class Readiness(
     val milOn: Boolean,
