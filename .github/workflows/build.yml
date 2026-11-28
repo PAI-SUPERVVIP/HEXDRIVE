@@ -45,7 +45,7 @@ jobs:
 
       # 7. Build APK
       - name: Build Debug APK
-        run: ./gradlew --no-daemon assembleDebug
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
 
       # 8. Check INTERNET permission
       - name: Check Network Permission
