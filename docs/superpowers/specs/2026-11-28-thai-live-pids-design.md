@@ -1,6 +1,6 @@
 # Thai labels and ordering for the live-sensor screen
 
-Date: 2026-11-28 · Status: awaiting approval
+Date: 2026-11-28 · Status: approved
 
 ## Intent
 
@@ -78,13 +78,17 @@ order, showing only what the bike actually reports.
   | ตำแหน่งลิ้นเร่ง | `0x11` |
   | องศาจุดระเบิด | `0x0E` |
   | แรงดันแบตเตอร์รี่ | `0x42` |
-  | ส่วนผสมอากาศต่อน้ำมันเชื้อเพลิง | `0x44` |
-  | การปรับชดเชยฯ ระยะสั้น (STFT) | `0x06` |
-  | การปรับชดเชยฯ ระยะยาว (LTF) | `0x07` |
+  | ส่วนผสมระหว่างอากาศต่อน้ำมันเชื้อเพลิง | `0x44` |
+  | การปรับชดเชยการฉีดน้ำมันระยะสั้น (STFT) | `0x06` |
+  | การปรับชดเชยการฉีดน้ำมันระยะยาว (LTF) | `0x07` |
   | ความเร็วรถ | `0x0D` |
   | สถานะของเกียร์ | `0xA4` (partial) |
   | วาล์วควบคุมบำบัดไอเสีย | `0x2C` |
   | วาล์วควบคุมไอระเหย | `0x2E` |
+
+  The maintainer's paste wrote row 11 as `...(STF)`; the shipped label is
+  `...(STFT)`, the standard OBD-II abbreviation, approved by the maintainer
+  during final review. Every other label is the pasted text verbatim.
 
   The other seven rows have no standard PID and are deliberately absent — see
   non-goals. Nothing is substituted for them.
