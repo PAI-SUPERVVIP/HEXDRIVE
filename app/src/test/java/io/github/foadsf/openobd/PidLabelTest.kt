@@ -1,9 +1,11 @@
 package io.github.foadsf.openobd
 
 import io.github.foadsf.openobd.obd.LIVE_ORDER
+import io.github.foadsf.openobd.obd.MONITOR_TH
 import io.github.foadsf.openobd.obd.Monitor
 import io.github.foadsf.openobd.obd.Readiness
 import io.github.foadsf.openobd.obd.TH_NAMES
+import io.github.foadsf.openobd.obd.decodeReadiness
 import io.github.foadsf.openobd.obd.hex2
 import io.github.foadsf.openobd.obd.isKnownPid
 import io.github.foadsf.openobd.obd.knownPidIds
@@ -101,6 +103,18 @@ class PidLabelTest {
         assertEquals("การปรับชดเชยการฉีดน้ำมันระยะสั้น (STFT)", pidInfo(0x06).display)
         assertEquals("ส่วนผสมระหว่างอากาศต่อน้ำมันเชื้อเพลิง", pidInfo(0x44).display)
         assertEquals("สถานะของเกียร์", pidInfo(0xA4).display)
+    }
+
+    @Test
+    fun everyReadinessMonitorHasAThaiLabel() {
+        val spark = decodeReadiness(intArrayOf(0x00, 0x00, 0xFF, 0xFF))
+        val diesel = decodeReadiness(intArrayOf(0x00, 0x08, 0xFF, 0xFF))
+        val monitors = (spark.monitors + diesel.monitors).distinctBy { it.name }
+        assertTrue("expected the full monitor set", monitors.size >= 16)
+        monitors.forEach { m ->
+            assertTrue("monitor ${m.name} missing Thai label", m.name in MONITOR_TH)
+            assertNotEquals("monitor ${m.name} label fell back to English", m.name, m.display)
+        }
     }
 
     @Test
