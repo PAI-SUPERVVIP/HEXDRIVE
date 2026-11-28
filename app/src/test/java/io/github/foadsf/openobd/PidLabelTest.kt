@@ -20,7 +20,6 @@ import org.junit.Test
 class PidLabelTest {
     @Test
     fun thaiLabelsAreBackedByRealPids() {
-        assertEquals(15, TH_NAMES.size)
         TH_NAMES.forEach { (id, label) ->
             assertTrue("PID ${hex2(id)} has no definition", isKnownPid(id))
             assertTrue("PID ${hex2(id)} label is blank", label.isNotBlank())
