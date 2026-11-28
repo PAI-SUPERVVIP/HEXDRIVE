@@ -14,6 +14,12 @@ data class Readiness(
     val incomplete get() = monitors.count { it.supported && !it.complete }
 }
 
+/**
+ * Thai label for the malfunction-indicator lamp, or null when codes have not been read yet.
+ * Lives in `obd` rather than `ui` on purpose: no Compose dependency, so the unit test can call it.
+ */
+fun milText(readiness: Readiness?): String? = readiness?.let { if (it.milOn) "เปิด" else "ปิด" }
+
 private val SPARK = listOf(
     "Catalyst", "Heated catalyst", "Evaporative system", "Secondary air system",
     "A/C refrigerant", "Oxygen sensor", "Oxygen sensor heater", "EGR / VVT system",

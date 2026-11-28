@@ -22,6 +22,9 @@ class Pid(
     val decode: (IntArray) -> Reading,
 ) {
     val gaugeable get() = max > min
+
+    /** Thai label for the live screen; [name] stays English for the CSV and the reports. */
+    val display: String get() = TH_NAMES[id] ?: name
 }
 
 private fun IntArray.u(i: Int) = getOrElse(i) { 0 }
@@ -190,10 +193,51 @@ private val PID_LIST: List<Pid> = buildList {
 
 private val BY_ID = PID_LIST.associateBy { it.id }
 
+/**
+ * Thai labels for the live screen, keyed by PID. Only PIDs that [PID_LIST] defines may appear
+ * here — a key with no definition could never be reached, and is caught by PidLabelTest.
+ */
+val TH_NAMES: Map<Int, String> = mapOf(
+    0x0C to "รอบเครื่องยนต์",
+    0x05 to "อุณหภูมิน้ำหล่อเย็น",
+    0x46 to "อุณหภูมิอากาศภายนอก",
+    0x10 to "ปริมาณอากาศไอดีรอบเดินเบา",
+    0x0B to "แรงดันภายในท่อร่วมไอดี",
+    0x11 to "ตำแหน่งลิ้นเร่ง",
+    0x0E to "องศาจุดระเบิด",
+    0x42 to "แรงดันแบตเตอร์รี่",
+    0x44 to "ส่วนผสมระหว่างอากาศต่อน้ำมันเชื้อเพลิง",
+    0x06 to "การปรับชดเชยการฉีดน้ำมันระยะสั้น (STFT)",
+    0x07 to "การปรับชดเชยการฉีดน้ำมันระยะยาว (LTF)",
+    0x0D to "ความเร็วรถ",
+    0xA4 to "สถานะของเกียร์",
+    0x2C to "วาล์วควบคุมบำบัดไอเสีย",
+    0x2E to "วาล์วควบคุมไอระเหย",
+)
+
+/**
+ * PIDs in the order a motorcycle OBD app lists them. Rows of that reference list with no
+ * standard J1979 PID (injection duration, idle-air valve, fuel pump, fan, lean angle, gear
+ * status on a manual box, test connector) are deliberately absent — nothing stands in for them.
+ */
+val LIVE_ORDER: List<Int> = listOf(0x0C, 0x05, 0x46, 0x10, 0x0B, 0x11, 0x0E, 0x42, 0x44, 0x06, 0x07, 0x0D, 0xA4, 0x2C, 0x2E)
+
+/**
+ * The vehicle's supported PIDs in display order: [LIVE_ORDER] first, in its declared order,
+ * then everything else ascending. A permutation of the input — never widens it, never drops one.
+ */
+fun orderLive(supported: Iterable<Int>): List<Int> {
+    val given = supported.toSet()
+    return LIVE_ORDER.filter { it in given } + given.filter { it !in LIVE_ORDER }.sorted()
+}
+
 /** PIDs that are support bitmaps or are shown elsewhere (readiness, freeze-frame DTC). */
 private val META = setOf(0x00, 0x01, 0x02, 0x20, 0x40, 0x41, 0x60, 0x80, 0xA0, 0xC0, 0xE0)
 
 fun isLivePid(id: Int) = id !in META
+
+/** Whether [id] has a real definition, rather than the raw-bytes fallback from [pidInfo]. */
+fun isKnownPid(id: Int): Boolean = id in BY_ID
 
 /** The definition for [id], or a raw-bytes fallback so every supported PID is still visible. */
 fun pidInfo(id: Int): Pid = BY_ID[id] ?: Pid(id, "PID ${hex2(id)}", "", 0.0, 0.0) { b ->
