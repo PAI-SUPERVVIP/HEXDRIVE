@@ -183,7 +183,7 @@ fun Gauge(pid: Pid, reading: Reading?, modifier: Modifier = Modifier, onClick: (
             }
         }
         Text(
-            pid.name,
+            pid.display,
             style = MaterialTheme.typography.labelLarge,
             color = Palette.muted,
             maxLines = 1,

@@ -49,14 +49,16 @@ import io.github.foadsf.openobd.Conn
 import io.github.foadsf.openobd.Session
 import io.github.foadsf.openobd.obd.ProtocolTry
 import io.github.foadsf.openobd.obd.Units
+import io.github.foadsf.openobd.obd.milText
+import io.github.foadsf.openobd.obd.orderLive
 import io.github.foadsf.openobd.obd.pidInfo
 import kotlinx.coroutines.delay
 
 @Composable
-fun LiveScreen(session: Session) {
+fun LiveScreen(session: Session, results: Results) {
     val conn by session.conn.collectAsState()
     when (val c = conn) {
-        is Conn.Ready -> if (c.info.carOnline) Dashboard(session) else CarSilent(session, c.info)
+        is Conn.Ready -> if (c.info.carOnline) Dashboard(session, results) else CarSilent(session, c.info)
         else -> ConnectScreen(session, c)
     }
 }
@@ -115,7 +117,7 @@ private fun ProtocolScan(tried: List<ProtocolTry>) {
 }
 
 @Composable
-private fun Dashboard(session: Session) {
+private fun Dashboard(session: Session, results: Results) {
     val supported by session.supported.collectAsState()
     val readings by session.readings.collectAsState()
     val recording by session.recording.collectAsState()
@@ -123,14 +125,16 @@ private fun Dashboard(session: Session) {
     var dashboard by remember { mutableStateOf(session.prefs.dashboard) }
     var picking by remember { mutableStateOf<Int?>(null) }
 
-    val gaugeable = supported.filter { pidInfo(it).gaugeable }
+    // The vehicle decides what is listed; this only decides the order it is read in.
+    val ordered = orderLive(supported)
+    val gaugeable = ordered.filter { pidInfo(it).gaugeable }
     // Keep the user's choices where the car supports them; fill gaps with what it does support.
     val slots = remember(dashboard, supported) {
         val chosen = dashboard.filter { it in gaugeable }.toMutableList()
         for (p in gaugeable) if (chosen.size < 4 && p !in chosen) chosen += p
         chosen.take(4)
     }
-    val watched = if (showAll) supported else slots
+    val watched = if (showAll) ordered else slots
     DisposableEffect(watched) {
         session.watch(watched)
         onDispose { session.watch(emptyList()) }
@@ -180,13 +184,32 @@ private fun Dashboard(session: Session) {
             } else {
                 item {
                     Panel(padding = 0) {
-                        supported.forEachIndexed { i, pid ->
+                        // The lamp is not a live PID, so it is not in `ordered`; it is shown only
+                        // once the codes have actually been read (milText is null until then).
+                        val lamp = milText(results.readiness)
+                        if (lamp != null) {
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("หลอดไฟแสดงสถานะความผิดปกติ", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                Text(
+                                    lamp,
+                                    style = MaterialTheme.typography.bodyMedium.merge(Numbers),
+                                    color = Palette.sky,
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier.weight(0.9f),
+                                )
+                            }
+                            if (ordered.isNotEmpty()) HorizontalDivider(color = Palette.outline, modifier = Modifier.padding(horizontal = 16.dp))
+                        }
+                        ordered.forEachIndexed { i, pid ->
                             val info = pidInfo(pid)
                             Row(
                                 Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(info.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                Text(info.display, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                                 Text(
                                     readings[pid]?.let { Units.show(info, it) } ?: "…",
                                     style = MaterialTheme.typography.bodyMedium.merge(Numbers),
@@ -195,7 +218,7 @@ private fun Dashboard(session: Session) {
                                     modifier = Modifier.weight(0.9f),
                                 )
                             }
-                            if (i < supported.lastIndex) HorizontalDivider(color = Palette.outline, modifier = Modifier.padding(horizontal = 16.dp))
+                            if (i < ordered.lastIndex) HorizontalDivider(color = Palette.outline, modifier = Modifier.padding(horizontal = 16.dp))
                         }
                     }
                 }
@@ -215,7 +238,7 @@ private fun Dashboard(session: Session) {
                     items(gaugeable) { pid ->
                         val info = pidInfo(pid)
                         Text(
-                            info.name + if (info.unit.isNotEmpty()) "  ·  ${Units.convert(0.0, info.unit).second}" else "",
+                            info.display + if (info.unit.isNotEmpty()) "  ·  ${Units.convert(0.0, info.unit).second}" else "",
                             color = if (pid in slots) Palette.sky else Palette.text,
                             modifier = Modifier.fillMaxWidth().clickable {
                                 val next = slots.toMutableList()

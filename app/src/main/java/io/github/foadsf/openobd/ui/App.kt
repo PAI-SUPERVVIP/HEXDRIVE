@@ -109,7 +109,7 @@ fun AppRoot(session: Session) {
     val notify: (String) -> Unit = { message -> scope.launch { snackbar.showSnackbar(message) } }
     val body: @Composable () -> Unit = {
         when (tab) {
-            Tab.LIVE -> LiveScreen(session)
+            Tab.LIVE -> LiveScreen(session, results)
             Tab.CODES -> CodesScreen(session, results, notify) { tab = Tab.LIVE }
             Tab.VEHICLE -> VehicleScreen(session, results, notify) { tab = Tab.LIVE }
             Tab.CARE -> CareScreen(session, notify)
