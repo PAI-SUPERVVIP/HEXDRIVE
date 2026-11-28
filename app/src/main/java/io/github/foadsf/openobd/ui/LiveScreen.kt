@@ -54,6 +54,9 @@ import io.github.foadsf.openobd.obd.orderLive
 import io.github.foadsf.openobd.obd.pidInfo
 import kotlinx.coroutines.delay
 
+/** How many gauges the dashboard holds; the picker dialog fills these slots. */
+private const val MAX_GAUGES = 8
+
 @Composable
 fun LiveScreen(session: Session, results: Results) {
     val conn by session.conn.collectAsState()
@@ -131,8 +134,8 @@ private fun Dashboard(session: Session, results: Results) {
     // Keep the user's choices where the car supports them; fill gaps with what it does support.
     val slots = remember(dashboard, supported) {
         val chosen = dashboard.filter { it in gaugeable }.toMutableList()
-        for (p in gaugeable) if (chosen.size < 4 && p !in chosen) chosen += p
-        chosen.take(4)
+        for (p in gaugeable) if (chosen.size < MAX_GAUGES && p !in chosen) chosen += p
+        chosen.take(MAX_GAUGES)
     }
     val watched = if (showAll) ordered else slots
     DisposableEffect(watched) {
