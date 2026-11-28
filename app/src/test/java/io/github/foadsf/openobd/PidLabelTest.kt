@@ -29,8 +29,12 @@ class PidLabelTest {
     @Test
     fun displayFallsBackToEnglishName() {
         assertEquals("รอบเครื่องยนต์", pidInfo(0x0C).display)
-        assertEquals("Engine load", pidInfo(0x04).display)
-        assertEquals(pidInfo(0x04).name, pidInfo(0x04).display)
+        // Phase 2 gave every defined pid a Thai label (0x04 was the phase-1 example);
+        // its English name survives for reports — pinned in englishNameSurvivesForReports.
+        assertEquals("ภาระเครื่องยนต์", pidInfo(0x04).display)
+        // The fallback path now applies only to pids with no definition at all.
+        assertEquals(pidInfo(0x69).name, pidInfo(0x69).display)
+        assertEquals("PID 69", pidInfo(0x69).display)
     }
 
     @Test
