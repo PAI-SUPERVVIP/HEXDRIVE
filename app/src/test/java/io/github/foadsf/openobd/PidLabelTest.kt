@@ -6,11 +6,13 @@ import io.github.foadsf.openobd.obd.Readiness
 import io.github.foadsf.openobd.obd.TH_NAMES
 import io.github.foadsf.openobd.obd.hex2
 import io.github.foadsf.openobd.obd.isKnownPid
+import io.github.foadsf.openobd.obd.knownPidIds
 import io.github.foadsf.openobd.obd.milText
 import io.github.foadsf.openobd.obd.orderLive
 import io.github.foadsf.openobd.obd.pidInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -78,6 +80,24 @@ class PidLabelTest {
         val off = Readiness(false, 0, false, emptyList())
         assertEquals("เปิด", milText(on))
         assertEquals("ปิด", milText(off))
+    }
+
+    @Test
+    fun everyDefinedPidHasAThaiLabel() {
+        val ids = knownPidIds()
+        assertEquals(ids.size, TH_NAMES.size)
+        ids.forEach { assertTrue("PID ${hex2(it)} missing Thai label", it in TH_NAMES) }
+        TH_NAMES.forEach { (id, label) ->
+            assertTrue("PID ${hex2(id)} has no definition", isKnownPid(id))
+            assertTrue("PID ${hex2(id)} label is blank", label.isNotBlank())
+        }
+    }
+
+    @Test
+    fun approvedPhaseOneLabelsUnchanged() {
+        assertEquals("การปรับชดเชยการฉีดน้ำมันระยะสั้น (STFT)", pidInfo(0x06).display)
+        assertEquals("ส่วนผสมระหว่างอากาศต่อน้ำมันเชื้อเพลิง", pidInfo(0x44).display)
+        assertEquals("สถานะของเกียร์", pidInfo(0xA4).display)
     }
 
     @Test
