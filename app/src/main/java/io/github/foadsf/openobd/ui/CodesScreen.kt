@@ -113,9 +113,9 @@ fun CodesScreen(session: Session, r: Results, notify: (String) -> Unit, openConn
         for (kind in DtcKind.entries) {
             val list = r.codes.filter { it.kind == kind }
             if (list.isEmpty()) continue
-            item { SectionHeader("${kind.title} · ${list.size}", Modifier.widthIn(max = 720.dp)) }
+            item { SectionHeader("${kind.displayTitle} · ${list.size}", Modifier.widthIn(max = 720.dp)) }
             item {
-                Text(kind.note, style = MaterialTheme.typography.bodySmall, color = Palette.muted, modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 4.dp))
+                Text(kind.displayNote, style = MaterialTheme.typography.bodySmall, color = Palette.muted, modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 4.dp))
             }
             items(list, key = { "${it.kind}-${it.ecu}-${it.code}" }) { CodeCard(it) }
         }
@@ -129,7 +129,7 @@ fun CodesScreen(session: Session, r: Results, notify: (String) -> Unit, openConn
                         color = Palette.muted,
                     )
                     Spacer(Modifier.size(4.dp))
-                    ff.values.forEach { (pid, reading) -> KeyValue(pid.name, Units.show(pid, reading)) }
+                    ff.values.forEach { (pid, reading) -> KeyValue(pid.display, Units.show(pid, reading)) }
                 }
             }
         }
@@ -228,7 +228,7 @@ private fun CodeCard(dtc: Dtc) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(dtc.code, style = MaterialTheme.typography.titleLarge.merge(Numbers), color = tint, fontWeight = FontWeight.Bold)
             Spacer(Modifier.size(14.dp))
-            Text(dtc.description, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Text(dtc.display, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         }
         AnimatedVisibility(open) {
             Column(Modifier.padding(top = 10.dp)) {
@@ -278,7 +278,7 @@ private fun ReadinessCard(since: Readiness, drive: Readiness?) {
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))
-                Text(m.name, color = if (m.supported) Palette.text else Palette.muted, modifier = Modifier.padding(start = 12.dp).weight(1f))
+                Text(m.display, color = if (m.supported) Palette.text else Palette.muted, modifier = Modifier.padding(start = 12.dp).weight(1f))
                 Text(state, style = MaterialTheme.typography.bodySmall, color = if (m.supported) color else Palette.muted)
             }
         }

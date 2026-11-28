@@ -95,7 +95,7 @@ fun VehicleScreen(session: Session, r: Results, notify: (String) -> Unit, openCo
                 item { SectionHeader("สถานะ", Modifier.widthIn(max = 720.dp)) }
                 item {
                     Panel(Modifier.widthIn(max = 720.dp)) {
-                        r.status.forEach { (pid, text) -> KeyValue(pidInfo(pid).name, text) }
+                        r.status.forEach { (pid, text) -> KeyValue(pidInfo(pid).display, text) }
                     }
                 }
             }
