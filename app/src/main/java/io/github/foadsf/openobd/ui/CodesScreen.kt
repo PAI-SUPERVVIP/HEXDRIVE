@@ -117,7 +117,7 @@ fun CodesScreen(session: Session, r: Results, notify: (String) -> Unit, openConn
             item {
                 Text(kind.note, style = MaterialTheme.typography.bodySmall, color = Palette.muted, modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 4.dp))
             }
-            items(list, key = { "${it.kind}-${it.ecu}-${it.รหัส}" }) { CodeCard(it) }
+            items(list, key = { "${it.kind}-${it.ecu}-${it.code}" }) { CodeCard(it) }
         }
         r.freeze?.let { ff ->
             item { SectionHeader("ข้อมูลขณะเกิดข้อผิดพลาด", Modifier.widthIn(max = 720.dp)) }
@@ -176,11 +176,11 @@ fun CodesScreen(session: Session, r: Results, notify: (String) -> Unit, openConn
                             val reason = outcome.getOrElse { it.message }
                             scan(session, r)
                             busy = false
-                            notify(reason ?: "ลบรหัสแล้ว ${r.รหัสs.count { it.kind != DtcKind.PERMANENT }} รายการยังคงเหลือ")
+                            notify(reason ?: "ลบรหัสแล้ว ${r.codes.count { it.kind != DtcKind.PERMANENT }} รายการยังคงเหลือ")
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Palette.crimson),
-                ) { Text("ล้าง รหัสs") }
+                ) { Text("ล้างรหัส") }
             },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("ยกเลิก") } },
         )
@@ -236,12 +236,12 @@ private fun CodeCard(dtc: Dtc) {
                 Text("รายงานจาก ECU ${dtc.ecu}", style = MaterialTheme.typography.bodySmall, color = Palette.muted)
                 Spacer(Modifier.size(8.dp))
                 OutlinedButton(onClick = {
-                    val q = Uri.encode("${dtc.รหัส} OBD-II รหัส causes")
+                    val q = Uri.encode("${dtc.code} OBD-II code causes")
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, "https://duckduckgo.com/?q=$q".toUri())) }
                 }) {
                     Icon(Icons.Search, null, Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
-                    Text("ค้นหา ${dtc.รหัส}")
+                    Text("ค้นหา ${dtc.code}")
                 }
             }
         }
@@ -255,7 +255,7 @@ private fun ReadinessCard(since: Readiness, drive: Readiness?) {
     Panel(Modifier.widthIn(max = 720.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (rd.incomplete == 0) "การตรวจสอบที่รองรับเสร็จสมบูรณ์ทั้งหมด" else "${rd.inเสร็จสมบูรณ์} รายการที่ยังไม่เสร็จ",
+                if (rd.incomplete == 0) "การตรวจสอบที่รองรับเสร็จสมบูรณ์ทั้งหมด" else "${rd.incomplete} รายการที่ยังไม่เสร็จ",
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
@@ -292,8 +292,8 @@ private fun report(r: Results): String = buildString {
     for (kind in DtcKind.entries) {
         val list = r.codes.filter { it.kind == kind }
         appendLine()
-        appendLine("${kind.title} รหัสs (service ${kind.service}): ${if (list.isEmpty()) "none" else ""}")
-        list.forEach { appendLine("  ${it.รหัส}  ${it.description}  [ECU ${it.ecu}]") }
+        appendLine("${kind.title} codes (service ${kind.service}): ${if (list.isEmpty()) "none" else ""}")
+        list.forEach { appendLine("  ${it.code}  ${it.description}  [ECU ${it.ecu}]") }
     }
     r.freeze?.let { ff ->
         appendLine()
@@ -302,7 +302,7 @@ private fun report(r: Results): String = buildString {
     }
     r.readiness?.let { rd ->
         appendLine()
-        appendLine("Readiness (since รหัสs cleared):")
-        rd.monitors.filter { it.supported }.forEach { appendLine("  ${it.name}: ${if (it.เสร็จสมบูรณ์) "complete" else "INCOMPLETE"}") }
+        appendLine("Readiness (since codes cleared):")
+        rd.monitors.filter { it.supported }.forEach { appendLine("  ${it.name}: ${if (it.complete) "complete" else "INCOMPLETE"}") }
     }
 }
