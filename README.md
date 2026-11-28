@@ -2,10 +2,6 @@
 
 A free, minimal Android app for ELM327 Bluetooth OBD-II adapters such as the **Veepeak OBDCheck BLE / BLE+**. Read and clear check-engine codes, watch live engine data, check emissions readiness, and keep a simple service schedule.
 
-| Live | Codes | Vehicle | Care | Terminal |
-|---|---|---|---|---|
-| ![](fastlane/metadata/android/en-US/images/phoneScreenshots/1-live.png) | ![](fastlane/metadata/android/en-US/images/phoneScreenshots/2-codes.png) | ![](fastlane/metadata/android/en-US/images/phoneScreenshots/3-vehicle.png) | ![](fastlane/metadata/android/en-US/images/phoneScreenshots/4-care.png) | ![](fastlane/metadata/android/en-US/images/phoneScreenshots/5-terminal.png) |
-
 **No network permission, no account, no analytics, no ads.** Everything stays on the phone. CI fails any build that adds `INTERNET`. Licensed under the [GPL-3.0](LICENSE).
 
 ## What it does
@@ -19,7 +15,7 @@ Everything a generic ELM327 adapter exposes over standard OBD-II (SAE J1979):
 - **Terminal** — send any AT or OBD command straight to the adapter, e.g. `ATSH7E0` then `22F190` for manufacturer-specific data. The app restores its adapter settings afterwards.
 - **Demo** — no adapter? "Try the demo" runs a simulated car.
 
-It does **not** do what the hardware cannot do generically: ABS/airbag/body modules, coding, service-light resets or active tests. See [docs/REVIEW.md](docs/REVIEW.md) for the limits, from Veepeak's own manual.
+It does **not** do what the hardware cannot do generically: ABS/airbag/body modules, coding, service-light resets or active tests.
 
 ## Connect
 
