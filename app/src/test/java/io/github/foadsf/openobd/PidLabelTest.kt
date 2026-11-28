@@ -1,13 +1,20 @@
 package io.github.foadsf.openobd
 
+import io.github.foadsf.openobd.obd.DTC_TH
+import io.github.foadsf.openobd.obd.Dtc
+import io.github.foadsf.openobd.obd.DtcKind
 import io.github.foadsf.openobd.obd.LIVE_ORDER
 import io.github.foadsf.openobd.obd.MONITOR_TH
 import io.github.foadsf.openobd.obd.Monitor
 import io.github.foadsf.openobd.obd.Readiness
 import io.github.foadsf.openobd.obd.TH_NAMES
 import io.github.foadsf.openobd.obd.decodeReadiness
+import io.github.foadsf.openobd.obd.describeDtc
+import io.github.foadsf.openobd.obd.describeDtcTh
+import io.github.foadsf.openobd.obd.dtcArea
 import io.github.foadsf.openobd.obd.hex2
 import io.github.foadsf.openobd.obd.isKnownPid
+import io.github.foadsf.openobd.obd.knownDtcCodes
 import io.github.foadsf.openobd.obd.knownPidIds
 import io.github.foadsf.openobd.obd.milText
 import io.github.foadsf.openobd.obd.orderLive
@@ -115,6 +122,48 @@ class PidLabelTest {
             assertTrue("monitor ${m.name} missing Thai label", m.name in MONITOR_TH)
             assertNotEquals("monitor ${m.name} label fell back to English", m.name, m.display)
         }
+    }
+
+    @Test
+    fun everyKnownDtcHasAThaiDescription() {
+        val codes = knownDtcCodes()
+        assertEquals(codes.size, DTC_TH.size)
+        codes.forEach { code ->
+            assertTrue("DTC $code missing Thai description", code in DTC_TH)
+            assertTrue("DTC $code Thai description blank", DTC_TH[code]!!.isNotBlank())
+        }
+    }
+
+    @Test
+    fun thaiAndEnglishDtcDescriptionsCoexist() {
+        val d = Dtc("P0171", DtcKind.STORED, "ECU1")
+        assertEquals("ส่วนผสมบางเกินไป (ธนาคาร 1)", d.display)
+        assertEquals("System too lean (bank 1)", d.description)
+    }
+
+    @Test
+    fun generatedDtcSentencesAreThai() {
+        assertEquals("ตรวจพบการติดสะดุดของกระบอกสูบ 5", describeDtcTh("P0305"))
+        assertEquals("วงจรหัวฉีดกระบอกสูบ 7 ทำงานผิดพลาด", describeDtcTh("P0207"))
+        assertTrue("fallback must be Thai", describeDtcTh("P9999").startsWith("ไม่มีคำอธิบาย"))
+        // English side untouched
+        assertEquals("Cylinder 5 misfire detected", describeDtc("P0305"))
+        assertEquals("No description in the built-in list. Look it up online or in the workshop manual.", describeDtc("P9999"))
+    }
+
+    @Test
+    fun kindLabelsAreThaiOnScreenAndEnglishInReports() {
+        assertEquals("Stored", DtcKind.STORED.title)
+        assertEquals("จัดเก็บแล้ว", DtcKind.STORED.displayTitle)
+        DtcKind.entries.forEach { k ->
+            assertTrue("${k.title} missing Thai title", k.displayTitle.isNotBlank())
+            assertNotEquals(k.note, k.displayNote)
+        }
+    }
+
+    @Test
+    fun areaIsThai() {
+        assertEquals("มาตรฐานสากล · การวัดเชื้อเพลิงและอากาศ", dtcArea("P0171"))
     }
 
     @Test
