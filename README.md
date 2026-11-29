@@ -1,4 +1,4 @@
-# OpenOBD
+# HEXDRIVE
 
 A free, minimal Android app for ELM327 Bluetooth OBD-II adapters such as the **Veepeak OBDCheck BLE / BLE+**. Read and clear check-engine codes, watch live engine data, check emissions readiness, and keep a simple service schedule.
 
@@ -21,7 +21,7 @@ It does **not** do what the hardware cannot do generically: ABS/airbag/body modu
 
 1. Plug the adapter in. Its blue light turns on.
 2. Switch the ignition on. The engine can stay off.
-3. Open OpenOBD, allow **Nearby devices**, and tap the adapter under *Nearby · Bluetooth LE*. Bluetooth LE needs no pairing.
+3. Open HEXDRIVE, allow **Nearby devices**, and tap the adapter under *Nearby · Bluetooth LE*. Bluetooth LE needs no pairing.
 
 If the adapter connects but the car does not answer, *Try each protocol* tests the nine OBD-II protocols one by one and keeps the one that works. If none answers, the car does not speak standard OBD-II: some diesels built before EOBD (2004 in the EU), such as Peugeot and Citroën HDi, only speak the maker's own protocol.
 
@@ -31,7 +31,7 @@ Works on Android 6.0 (API 23) and newer, phones, tablets and landscape head unit
 
 ## Install
 
-Download `OpenOBD-<version>.apk` from the [Releases](../../releases) page and open it on the phone (allow installing from your browser or file manager when Android asks). Or build it (below) and install with:
+Download `HEXDRIVE-<version>.apk` from the [Releases](../../releases) page and open it on the phone (allow installing from your browser or file manager when Android asks). Or build it (below) and install with:
 
 ```bash
 adb install -r app/build/outputs/apk/release/app-release.apk
@@ -58,21 +58,21 @@ ANDROID_HOME=$HOME/Android/Sdk ./gradlew testDebugUnitTest assembleRelease
 
 The release APK (minified, about 1.6 MB) lands in `app/build/outputs/apk/release/`. Every plugin and library version is pinned in [`gradle/libs.versions.toml`](gradle/libs.versions.toml).
 
-The tests run the whole stack (ISO-TP framing, the ELM327 link and every OBD service) against the simulated adapter in [`DemoTransport.kt`](app/src/main/java/io/github/foadsf/openobd/elm/DemoTransport.kt).
+The tests run the whole stack (ISO-TP framing, the ELM327 link and every OBD service) against the simulated adapter in [`DemoTransport.kt`](app/src/main/java/io/github/paisupervip/hexdrive/elm/DemoTransport.kt).
 
 ### Signing
 
 Release builds you make yourself are signed with the debug key so they install directly; F-Droid signs with its own key. If a `debug.keystore` (alias `androiddebugkey`, passwords `android`) sits next to `settings.gradle.kts`, it is used, so builds from different machines can update each other. It is gitignored: **never commit a signing key.**
 
-GitHub releases are signed with the maintainer's key. Its location and passwords live in a properties file outside the repo (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`); the Gradle property `openobd.signing`, set in `~/.gradle/gradle.properties`, points to it.
+GitHub releases are signed with the maintainer's key. Its location and passwords live in a properties file outside the repo (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`); the Gradle property `hexdrive.signing`, set in `~/.gradle/gradle.properties`, points to it.
 
 ## How it is built
 
 | Path | What |
 |---|---|
-| [`elm/`](app/src/main/java/io/github/foadsf/openobd/elm) | Bluetooth LE and Classic transports, the ELM327 command link, frame parsing, the demo simulator |
-| [`obd/`](app/src/main/java/io/github/foadsf/openobd/obd) | SAE J1979 services, PID decoders, DTCs, readiness and monitor tests |
-| [`ui/`](app/src/main/java/io/github/foadsf/openobd/ui) | Jetpack Compose screens |
+| [`elm/`](app/src/main/java/io/github/paisupervip/hexdrive/elm) | Bluetooth LE and Classic transports, the ELM327 command link, frame parsing, the demo simulator |
+| [`obd/`](app/src/main/java/io/github/paisupervip/hexdrive/obd) | SAE J1979 services, PID decoders, DTCs, readiness and monitor tests |
+| [`ui/`](app/src/main/java/io/github/paisupervip/hexdrive/ui) | Jetpack Compose screens |
 
 Kotlin, Jetpack Compose and Material 3. No other dependencies.
 
@@ -80,4 +80,4 @@ Kotlin, Jetpack Compose and Material 3. No other dependencies.
 
 Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Reports from real cars and adapters are especially useful: say the car, model year, adapter, and what the *Vehicle › Adapter* card shows.
 
-OpenOBD is not affiliated with Veepeak. Product names are their owners' trademarks.
+HEXDRIVE is not affiliated with Veepeak. Product names are their owners' trademarks.

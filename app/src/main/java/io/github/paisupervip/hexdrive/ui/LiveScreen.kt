@@ -1,0 +1,295 @@
+package io.github.paisupervip.hexdrive.ui
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import io.github.paisupervip.hexdrive.AdapterInfo
+import io.github.paisupervip.hexdrive.Conn
+import io.github.paisupervip.hexdrive.Session
+import io.github.paisupervip.hexdrive.obd.ProtocolTry
+import io.github.paisupervip.hexdrive.obd.Units
+import io.github.paisupervip.hexdrive.obd.milText
+import io.github.paisupervip.hexdrive.obd.orderLive
+import io.github.paisupervip.hexdrive.obd.pidInfo
+import kotlinx.coroutines.delay
+
+/** How many gauges the dashboard holds; the picker dialog fills these slots. */
+private const val MAX_GAUGES = 8
+
+@Composable
+fun LiveScreen(session: Session, results: Results) {
+    val conn by session.conn.collectAsState()
+    when (val c = conn) {
+        is Conn.Ready -> if (c.info.carOnline) Dashboard(session, results) else CarSilent(session, c.info)
+        else -> ConnectScreen(session, c)
+    }
+}
+
+@Composable
+private fun CarSilent(session: Session, info: AdapterInfo) {
+    val scan by session.protocolScan.collectAsState()
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Panel {
+            Text("อะแดปเตอร์พร้อมแล้ว แต่รถไม่ตอบสนอง", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.size(8.dp))
+            info.carError?.let {
+                Text("อะแดปเตอร์แจ้งว่า: $it", style = Mono, color = Palette.amber)
+                Spacer(Modifier.size(8.dp))
+            }
+            Text(
+                "• เปิดสวิตช์กุญแจ (หรือสตาร์ตเครื่องยนต์)\n" +
+                    "• เสียบอะแดปเตอร์เข้าช่องให้แน่น\n" +
+                    "• รถต้องรองรับ OBD-II/EOBD (ยุโรป: เบนซินปี 2001 ขึ้นไป ดีเซลปี 2004 ขึ้นไป; สหรัฐฯ ปี 1996 ขึ้นไป) " +
+                    "รถดีเซลบางรุ่นที่เก่ากว่านั้น เช่น Peugeot และ Citroën HDi ก่อนปี 2004 อาจใช้เฉพาะโปรโตคอลของผู้ผลิต ซึ่งแอป ELM327 ทั่วไปไม่สามารถใช้งานได้\n" +
+                    "• หากเลือกโปรโตคอลเองในเมนู รถยนต์ › อะแดปเตอร์ ให้ลองเลือกอัตโนมัติ",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Palette.muted,
+            )
+            Spacer(Modifier.size(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = session::retryCar) { Text("ลองอีกครั้ง") }
+                FilledTonalButton(onClick = session::scanProtocols) { Text("ทดลองทุกโปรโตคอล") }
+            }
+        }
+        scan?.let { tried -> ProtocolScan(tried) }
+    }
+}
+
+@Composable
+private fun ProtocolScan(tried: List<ProtocolTry>) {
+    val context = LocalContext.current
+    Panel {
+        Text("ผลการทดสอบแต่ละโปรโตคอล", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.size(4.dp))
+        Text(
+            "ไม่มีโปรโตคอลใดได้รับคำตอบ รถอาจไม่รองรับ OBD-II มาตรฐานผ่านช่องนี้ หรือยังไม่ได้เปิดสวิตช์กุญแจ",
+            style = MaterialTheme.typography.bodySmall,
+            color = Palette.muted,
+        )
+        Spacer(Modifier.size(8.dp))
+        tried.forEach { KeyValue(it.name, it.error ?: "ตอบสนอง", mono = true) }
+        TextButton(onClick = {
+            val text = tried.joinToString("\n") { "${it.name}: ${it.error ?: "answers"}" }
+            context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("ค้นหาโปรโตคอล", text))
+        }) { Text("คัดลอก") }
+    }
+}
+
+@Composable
+private fun Dashboard(session: Session, results: Results) {
+    val supported by session.supported.collectAsState()
+    val readings by session.readings.collectAsState()
+    val recording by session.recording.collectAsState()
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    var dashboard by remember { mutableStateOf(session.prefs.dashboard) }
+    var picking by remember { mutableStateOf<Int?>(null) }
+
+    // The vehicle decides what is listed; this only decides the order it is read in.
+    val ordered = orderLive(supported)
+    val gaugeable = ordered.filter { pidInfo(it).gaugeable }
+    // Keep the user's choices where the car supports them; fill gaps with what it does support.
+    val slots = remember(dashboard, supported) {
+        val chosen = dashboard.filter { it in gaugeable }.toMutableList()
+        for (p in gaugeable) if (chosen.size < MAX_GAUGES && p !in chosen) chosen += p
+        chosen.take(MAX_GAUGES)
+    }
+    val watched = if (showAll) ordered else slots
+    DisposableEffect(watched) {
+        session.watch(watched)
+        onDispose { session.watch(emptyList()) }
+    }
+
+    BoxWithConstraints {
+        val columns = if (maxWidth >= 560.dp) 4 else 2
+        LazyColumn(
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
+                        listOf("มาตรวัด", "เซนเซอร์ทั้งหมด (${supported.size})").forEachIndexed { i, label ->
+                            SegmentedButton(
+                                selected = showAll == (i == 1),
+                                onClick = { showAll = i == 1 },
+                                shape = SegmentedButtonDefaults.itemShape(i, 2),
+                                colors = SegmentedButtonDefaults.colors(activeContainerColor = Palette.surfaceHigh, activeContentColor = Palette.sky, inactiveContainerColor = Palette.background),
+                            ) { Text(label, maxLines = 1) }
+                        }
+                    }
+                }
+            }
+            if (!showAll) {
+                if (slots.isEmpty()) item {
+                    Text("รถคันนี้ไม่ส่งค่าข้อมูลสดแบบตัวเลข", color = Palette.muted)
+                }
+                items(slots.chunked(columns)) { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        row.forEach { pid ->
+                            Gauge(pidInfo(pid), readings[pid], Modifier.weight(1f)) { picking = slots.indexOf(pid) }
+                        }
+                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+                item {
+                    Text(
+                        "แตะมาตรวัดเพื่อเลือกค่าที่ต้องการแสดง",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Palette.muted,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            } else {
+                item {
+                    Panel(padding = 0) {
+                        // The lamp is not a live PID, so it is not in `ordered`; it is shown only
+                        // once the codes have actually been read (milText is null until then).
+                        val lamp = milText(results.readiness)
+                        if (lamp != null) {
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("หลอดไฟแสดงสถานะความผิดปกติ", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                Text(
+                                    lamp,
+                                    style = MaterialTheme.typography.bodyMedium.merge(Numbers),
+                                    color = Palette.sky,
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier.weight(0.9f),
+                                )
+                            }
+                            if (ordered.isNotEmpty()) HorizontalDivider(color = Palette.outline, modifier = Modifier.padding(horizontal = 16.dp))
+                        }
+                        ordered.forEachIndexed { i, pid ->
+                            val info = pidInfo(pid)
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(info.display, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                Text(
+                                    readings[pid]?.let { Units.show(info, it) } ?: "…",
+                                    style = MaterialTheme.typography.bodyMedium.merge(Numbers),
+                                    color = Palette.sky,
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier.weight(0.9f),
+                                )
+                            }
+                            if (i < ordered.lastIndex) HorizontalDivider(color = Palette.outline, modifier = Modifier.padding(horizontal = 16.dp))
+                        }
+                    }
+                }
+            }
+            item { RecordButton(session, recording != null) }
+        }
+    }
+
+    picking?.let { slot ->
+        AlertDialog(
+            onDismissRequest = { picking = null },
+            confirmButton = { TextButton(onClick = { picking = null }) { Text("ปิด") } },
+            title = { Text("เลือกค่าที่จะแสดงบนมาตรวัดนี้") },
+            containerColor = Palette.surface,
+            text = {
+                LazyColumn {
+                    items(gaugeable) { pid ->
+                        val info = pidInfo(pid)
+                        Text(
+                            info.display + if (info.unit.isNotEmpty()) "  ·  ${Units.convert(0.0, info.unit).second}" else "",
+                            color = if (pid in slots) Palette.sky else Palette.text,
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                val next = slots.toMutableList()
+                                val existing = next.indexOf(pid)
+                                if (existing >= 0) next[existing] = next[slot] // swap rather than duplicate
+                                if (slot < next.size) next[slot] = pid else next += pid
+                                dashboard = next
+                                session.prefs.dashboard = next
+                                picking = null
+                            }.padding(vertical = 12.dp),
+                        )
+                    }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun RecordButton(session: Session, active: Boolean) {
+    var seconds by remember { mutableIntStateOf(0) }
+    LaunchedEffect(active) {
+        seconds = 0
+        while (active) {
+            delay(1_000)
+            seconds++
+        }
+    }
+    if (active) {
+        Button(
+            onClick = session::stopRecording,
+            colors = ButtonDefaults.buttonColors(containerColor = Palette.crimson),
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(vertical = 14.dp),
+        ) {
+            Icon(Icons.Stop, null, Modifier.size(18.dp))
+            Spacer(Modifier.size(8.dp))
+            Text("หยุดบันทึก · ${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}")
+        }
+    } else {
+        FilledTonalButton(
+            onClick = session::startRecording,
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(vertical = 14.dp),
+        ) {
+            Icon(Icons.Record, null, Modifier.size(14.dp), tint = Palette.crimson)
+            Spacer(Modifier.size(8.dp))
+            Text("บันทึกข้อมูลที่แสดงบนหน้าจอเป็นไฟล์ CSV")
+        }
+    }
+}

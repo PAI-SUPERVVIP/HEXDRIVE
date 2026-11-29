@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping. OpenOBD stays useful by staying small, so a few ground rules:
+Thanks for helping. HEXDRIVE stays useful by staying small, so a few ground rules:
 
 - **Keep it minimal.** Five screens, no clutter. Open an issue to discuss a feature before building it.
 - **No network access, ever.** No `INTERNET` permission, no analytics, no crash reporting, no ads. CI fails if `INTERNET` appears in the APK.

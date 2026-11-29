@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "io.github.foadsf.openobd"
+    namespace = "io.github.paisupervip.hexdrive"
     // AndroidX core 1.19 / Compose 1.12 require compiling against API 37. This does not
     // change runtime behaviour: targetSdk below is what the phone acts on.
     compileSdk {
@@ -15,7 +15,7 @@ android {
     buildToolsVersion = "37.0.0"
 
     defaultConfig {
-        applicationId = "io.github.foadsf.openobd"
+        applicationId = "io.github.paisupervip.hexdrive"
         minSdk = 23
         targetSdk = 35
         versionCode = 3
@@ -39,9 +39,9 @@ android {
 
     // Published releases are signed with the maintainer's key, described by a properties file
     // outside the repo (storeFile, storePassword, keyAlias, keyPassword). Point the Gradle
-    // property `openobd.signing` at it, e.g. in ~/.gradle/gradle.properties. Without it,
+    // property `hexdrive.signing` at it, e.g. in ~/.gradle/gradle.properties. Without it,
     // release builds fall back to the debug key so anyone can build and sideload.
-    val releaseKey = (findProperty("openobd.signing") as String?)?.let(::file)?.takeIf { it.exists() }
+    val releaseKey = (findProperty("hexdrive.signing") as String?)?.let(::file)?.takeIf { it.exists() }
     if (releaseKey != null) {
         val props = Properties().apply { releaseKey.inputStream().use(::load) }
         signingConfigs {

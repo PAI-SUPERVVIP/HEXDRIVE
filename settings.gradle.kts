@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "OpenOBD"
+rootProject.name = "HEXDRIVE"
 include(":app")
