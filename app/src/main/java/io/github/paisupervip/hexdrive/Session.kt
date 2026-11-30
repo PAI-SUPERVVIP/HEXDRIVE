@@ -14,6 +14,7 @@ import io.github.paisupervip.hexdrive.obd.Obd
 import io.github.paisupervip.hexdrive.obd.PROTOCOLS
 import io.github.paisupervip.hexdrive.obd.ProtocolTry
 import io.github.paisupervip.hexdrive.obd.Reading
+import io.github.paisupervip.hexdrive.obd.Responsiveness
 import io.github.paisupervip.hexdrive.obd.isLivePid
 import io.github.paisupervip.hexdrive.obd.pidInfo
 import kotlinx.coroutines.CoroutineScope
@@ -70,6 +71,11 @@ class Session(private val context: Context) {
     /** Live PIDs the car reports as supported (service $01), in PID order. */
     private val _supported = MutableStateFlow<List<Int>>(emptyList())
     val supported: StateFlow<List<Int>> = _supported.asStateFlow()
+
+    /** Live PIDs the ECU stopped answering; hidden from the screen until they answer again. */
+    private val responsiveness = Responsiveness()
+    private val _hidden = MutableStateFlow<Set<Int>>(emptySet())
+    val hidden: StateFlow<Set<Int>> = _hidden.asStateFlow()
 
     private val _readings = MutableStateFlow<Map<Int, Reading>>(emptyMap())
     val readings: StateFlow<Map<Int, Reading>> = _readings.asStateFlow()
@@ -129,6 +135,8 @@ class Session(private val context: Context) {
                 _conn.value = Conn.Busy(target, "Talking to the car")
                 val probe = o.probe()
                 if (probe.online) _supported.value = o.supported(1).filter(::isLivePid)
+                responsiveness.reset()
+                _hidden.value = emptySet()
                 _conn.value = Conn.Ready(
                     AdapterInfo(
                         target, version, description,
@@ -199,6 +207,8 @@ class Session(private val context: Context) {
         stopRecording()
         closeLink()
         _supported.value = emptyList()
+        responsiveness.reset()
+        _hidden.value = emptySet()
         _readings.value = emptyMap()
         _voltage.value = null
         _conn.value = Conn.Idle
@@ -242,28 +252,42 @@ class Session(private val context: Context) {
             while (isActive) {
                 val pids = watched
                 val online = (_conn.value as? Conn.Ready)?.info?.carOnline == true
-                if (pids.isEmpty() || !online) {
+                if (!online) {
                     delay(300)
                 } else {
-                    val row = HashMap<Int, Reading>()
-                    for (pid in pids) {
-                        if (!isActive || watched !== pids) break
-                        val result = request { it.readPid(pid) }
-                        if (result.isFailure) {
-                            if (obd == null) return@launch
-                            if (++timeouts >= 3) {
-                                linkLost("the adapter stopped answering")
-                                return@launch
+                    // Hidden rows must heal even when the watch list looks empty.
+                    val sweep = responsiveness.sweep(pids)
+                    if (sweep.isEmpty()) {
+                        delay(300)
+                    } else {
+                        val row = HashMap<Int, Reading>()
+                        for (pid in sweep) {
+                            if (!isActive || watched !== pids) break
+                            val probed = pid !in pids
+                            val result = request { it.readPid(pid) }
+                            if (result.isFailure) {
+                                if (obd == null) return@launch
+                                // A probe miss is the ECU staying silent, not a dead link.
+                                if (!probed && ++timeouts >= 3) {
+                                    linkLost("the adapter stopped answering")
+                                    return@launch
+                                }
+                                if (responsiveness.miss(pid)) _hidden.value = responsiveness.hiddenIds
+                                continue
                             }
-                            continue
+                            timeouts = 0
+                            val bytes = result.getOrNull()
+                            if (bytes == null) {
+                                if (responsiveness.miss(pid)) _hidden.value = responsiveness.hiddenIds
+                                continue
+                            }
+                            if (responsiveness.hit(pid)) _hidden.value = responsiveness.hiddenIds
+                            val reading = pidInfo(pid).decode(bytes)
+                            row[pid] = reading
+                            _readings.update { it + (pid to reading) }
                         }
-                        timeouts = 0
-                        val bytes = result.getOrNull() ?: continue
-                        val reading = pidInfo(pid).decode(bytes)
-                        row[pid] = reading
-                        _readings.update { it + (pid to reading) }
+                        _recording.value?.append(row)
                     }
-                    _recording.value?.append(row)
                 }
                 val now = System.currentTimeMillis()
                 if (now - lastVoltage > 5_000) {
