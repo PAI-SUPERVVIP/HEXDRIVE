@@ -42,8 +42,8 @@ class ResponsivenessTest {
         repeat(3) { r.miss(0x49) } // misses do not advance the cadence
         assertEquals(watched, r.sweep(watched)) // 1
         assertEquals(watched, r.sweep(watched)) // 2
-        assertEquals(watched, r.sweep(emptyList())) // 3: cadence holds with nothing watched
-        assertEquals(watched, r.sweep(emptyList())) // 4
+        assertEquals(emptyList<Int>(), r.sweep(emptyList())) // 3: cadence holds with nothing watched
+        assertEquals(emptyList<Int>(), r.sweep(emptyList())) // 4
         assertEquals(watched + 0x49, r.sweep(watched)) // 5: re-probe frame
         assertEquals(watched, r.sweep(watched)) // 6: quiet again
         repeat(8) { r.sweep(watched) } // 7..14
