@@ -263,7 +263,7 @@ class Session(private val context: Context) {
                         row[pid] = reading
                         _readings.update { it + (pid to reading) }
                     }
-                    _recording.value?.append(pids, row)
+                    _recording.value?.append(row)
                 }
                 val now = System.currentTimeMillis()
                 if (now - lastVoltage > 5_000) {
@@ -371,8 +371,8 @@ class Recording(val file: File, private val pids: List<Int>) {
         file.writeText(header.joinToString(",") { "\"$it\"" } + "\n")
     }
 
-    fun append(polled: List<Int>, row: Map<Int, Reading>) {
-        if (polled != pids || row.isEmpty()) return
+    fun append(row: Map<Int, Reading>) {
+        if (row.isEmpty()) return
         val t = (System.currentTimeMillis() - start) / 1000.0
         val cells = listOf(String.format(Locale.US, "%.2f", t)) + pids.map { p -> row[p]?.value?.let { String.format(Locale.US, "%.3f", it) }.orEmpty() }
         file.appendText(cells.joinToString(",") + "\n")
