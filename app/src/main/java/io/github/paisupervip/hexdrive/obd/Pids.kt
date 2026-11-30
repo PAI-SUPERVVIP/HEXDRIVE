@@ -329,7 +329,8 @@ fun gaugeSlots(dashboard: List<Int>, gaugeable: List<Int>, max: Int): List<Int> 
     return chosen.take(max)
 }
 
-/** PIDs that are support bitmaps or are shown elsewhere (readiness, freeze-frame DTC). */private val META = setOf(0x00, 0x01, 0x02, 0x20, 0x40, 0x41, 0x60, 0x80, 0xA0, 0xC0, 0xE0)
+/** PIDs that are support bitmaps or are shown elsewhere (readiness, freeze-frame DTC). */
+private val META = setOf(0x00, 0x01, 0x02, 0x20, 0x40, 0x41, 0x60, 0x80, 0xA0, 0xC0, 0xE0)
 
 fun isLivePid(id: Int) = id !in META
 
