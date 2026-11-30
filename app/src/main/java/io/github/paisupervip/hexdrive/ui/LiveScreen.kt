@@ -49,6 +49,7 @@ import io.github.paisupervip.hexdrive.Conn
 import io.github.paisupervip.hexdrive.Session
 import io.github.paisupervip.hexdrive.obd.ProtocolTry
 import io.github.paisupervip.hexdrive.obd.Units
+import io.github.paisupervip.hexdrive.obd.gaugeSlots
 import io.github.paisupervip.hexdrive.obd.milText
 import io.github.paisupervip.hexdrive.obd.orderLive
 import io.github.paisupervip.hexdrive.obd.pidInfo
@@ -122,20 +123,22 @@ private fun ProtocolScan(tried: List<ProtocolTry>) {
 @Composable
 private fun Dashboard(session: Session, results: Results) {
     val supported by session.supported.collectAsState()
+    val hidden by session.hidden.collectAsState()
     val readings by session.readings.collectAsState()
     val recording by session.recording.collectAsState()
     var showAll by rememberSaveable { mutableStateOf(false) }
+    var revealHidden by rememberSaveable { mutableStateOf(false) }
     var dashboard by remember { mutableStateOf(session.prefs.dashboard) }
     var picking by remember { mutableStateOf<Int?>(null) }
 
     // The vehicle decides what is listed; this only decides the order it is read in.
-    val ordered = orderLive(supported)
+    // Hidden PIDs (the ECU stopped answering) are dropped from both lists — display
+    // and watched alike — until they answer again.
+    val ordered = orderLive(supported).filter { it !in hidden }
     val gaugeable = ordered.filter { pidInfo(it).gaugeable }
     // Keep the user's choices where the car supports them; fill gaps with what it does support.
-    val slots = remember(dashboard, supported) {
-        val chosen = dashboard.filter { it in gaugeable }.toMutableList()
-        for (p in gaugeable) if (chosen.size < MAX_GAUGES && p !in chosen) chosen += p
-        chosen.take(MAX_GAUGES)
+    val slots = remember(dashboard, supported, hidden) {
+        gaugeSlots(dashboard, gaugeable, MAX_GAUGES)
     }
     val watched = if (showAll) ordered else slots
     DisposableEffect(watched) {
@@ -152,7 +155,7 @@ private fun Dashboard(session: Session, results: Results) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
-                        listOf("มาตรวัด", "เซนเซอร์ทั้งหมด (${supported.size})").forEachIndexed { i, label ->
+                        listOf("มาตรวัด", "เซนเซอร์ทั้งหมด (${ordered.size})").forEachIndexed { i, label ->
                             SegmentedButton(
                                 selected = showAll == (i == 1),
                                 onClick = { showAll = i == 1 },
@@ -160,6 +163,12 @@ private fun Dashboard(session: Session, results: Results) {
                                 colors = SegmentedButtonDefaults.colors(activeContainerColor = Palette.surfaceHigh, activeContentColor = Palette.sky, inactiveContainerColor = Palette.background),
                             ) { Text(label, maxLines = 1) }
                         }
+                    }
+                    if (hidden.isNotEmpty()) {
+                        TextButton(onClick = {
+                            revealHidden = !revealHidden
+                            showAll = true // so the effect is visible from the gauges tab
+                        }) { Text("แสดงที่ซ่อน (${hidden.size})", maxLines = 1) }
                     }
                 }
             }
@@ -187,7 +196,9 @@ private fun Dashboard(session: Session, results: Results) {
             } else {
                 item {
                     Panel(padding = 0) {
-                        // The lamp is not a live PID, so it is not in `ordered`; it is shown only
+                        // Display-only: revealing hidden PIDs never feeds `watched`.
+                        val displayed = if (revealHidden) orderLive(supported) else ordered
+                        // The lamp is not a live PID, so it is not in `displayed`; it is shown only
                         // once the codes have actually been read (milText is null until then).
                         val lamp = milText(results.readiness)
                         if (lamp != null) {
@@ -204,9 +215,9 @@ private fun Dashboard(session: Session, results: Results) {
                                     modifier = Modifier.weight(0.9f),
                                 )
                             }
-                            if (ordered.isNotEmpty()) HorizontalDivider(color = Palette.outline, modifier = Modifier.padding(horizontal = 16.dp))
+                            if (displayed.isNotEmpty()) HorizontalDivider(color = Palette.outline, modifier = Modifier.padding(horizontal = 16.dp))
                         }
-                        ordered.forEachIndexed { i, pid ->
+                        displayed.forEachIndexed { i, pid ->
                             val info = pidInfo(pid)
                             Row(
                                 Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -221,7 +232,7 @@ private fun Dashboard(session: Session, results: Results) {
                                     modifier = Modifier.weight(0.9f),
                                 )
                             }
-                            if (i < ordered.lastIndex) HorizontalDivider(color = Palette.outline, modifier = Modifier.padding(horizontal = 16.dp))
+                            if (i < displayed.lastIndex) HorizontalDivider(color = Palette.outline, modifier = Modifier.padding(horizontal = 16.dp))
                         }
                     }
                 }

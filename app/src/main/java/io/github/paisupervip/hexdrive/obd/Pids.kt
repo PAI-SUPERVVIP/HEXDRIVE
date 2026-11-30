@@ -317,8 +317,19 @@ fun orderLive(supported: Iterable<Int>): List<Int> {
     return LIVE_ORDER.filter { it in given } + given.filter { it !in LIVE_ORDER }.sorted()
 }
 
-/** PIDs that are support bitmaps or are shown elsewhere (readiness, freeze-frame DTC). */
-private val META = setOf(0x00, 0x01, 0x02, 0x20, 0x40, 0x41, 0x60, 0x80, 0xA0, 0xC0, 0xE0)
+/**
+ * The gauge slots for a saved [dashboard] choice list: keep the choices the car still
+ * answers, then fill remaining slots in [gaugeable] order, capped at [max]. The caller
+ * computes [gaugeable] from the *visible* ordered list, so a hidden PID simply isn't
+ * offered.
+ */
+fun gaugeSlots(dashboard: List<Int>, gaugeable: List<Int>, max: Int): List<Int> {
+    val chosen = dashboard.filter { it in gaugeable }.toMutableList()
+    for (p in gaugeable) if (chosen.size < max && p !in chosen) chosen += p
+    return chosen.take(max)
+}
+
+/** PIDs that are support bitmaps or are shown elsewhere (readiness, freeze-frame DTC). */private val META = setOf(0x00, 0x01, 0x02, 0x20, 0x40, 0x41, 0x60, 0x80, 0xA0, 0xC0, 0xE0)
 
 fun isLivePid(id: Int) = id !in META
 
