@@ -32,9 +32,13 @@ class RecordingTest {
         rec.append(mapOf(0x0C to Reading(850.0, "850")))
         val lines = f.readLines()
         assertEquals(3, lines.size)
-        assertEquals("\"0.00\",\"820.000\",\"30.000\"", lines[1])
-        assertTrue(lines[2].startsWith("\""))
-        assertTrue(lines[2].endsWith(",\"\"")) // 0x0D cell padded, column order unchanged
+        // The time cell is wall-clock (%.2f of real elapsed seconds): assert its shape,
+        // not a value a slow runner can legitimately produce.
+        assertTrue(
+            "line 1: ${lines[1]}",
+            lines[1].matches(Regex("\"\\d+\\.\\d{2}\",\"820\\.000\",\"30\\.000\"")),
+        )
+        assertTrue("line 2: ${lines[2]}", lines[2].matches(Regex("\"\\d+\\.\\d{2}\",\"850\\.000\",\"\""))) // 0x0D padded, column order unchanged
         assertEquals(2, rec.rows)
     }
 
