@@ -63,6 +63,7 @@ fun LiveScreen(session: Session, results: Results) {
     val conn by session.conn.collectAsState()
     when (val c = conn) {
         is Conn.Ready -> if (c.info.carOnline) Dashboard(session, results) else CarSilent(session, c.info)
+        is Conn.Reconnecting -> Dashboard(session, results) // stop button + watched stay alive
         else -> ConnectScreen(session, c)
     }
 }

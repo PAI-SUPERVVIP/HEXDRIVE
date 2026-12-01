@@ -114,7 +114,7 @@ fun ConnectScreen(session: Session, conn: Conn) {
         onDispose { context.unregisterReceiver(receiver) }
     }
 
-    val busy = conn is Conn.Busy
+    val busy = conn is Conn.Busy || conn is Conn.Reconnecting
     LaunchedEffect(scanRound, granted, btOn, busy) {
         if (!granted || !btOn || busy || adapter == null) return@LaunchedEffect
         val scanner = adapter.bluetoothLeScanner ?: return@LaunchedEffect
