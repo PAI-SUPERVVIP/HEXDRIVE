@@ -12,6 +12,7 @@ import io.github.paisupervip.hexdrive.elm.LinkLostException
 import io.github.paisupervip.hexdrive.elm.Transport
 import io.github.paisupervip.hexdrive.obd.Obd
 import io.github.paisupervip.hexdrive.obd.PROTOCOLS
+import io.github.paisupervip.hexdrive.obd.Probe
 import io.github.paisupervip.hexdrive.obd.ProtocolTry
 import io.github.paisupervip.hexdrive.obd.Reading
 import io.github.paisupervip.hexdrive.obd.Responsiveness
@@ -52,6 +53,7 @@ sealed interface Conn {
     data class Busy(val target: Target, val step: String) : Conn
     data class Ready(val info: AdapterInfo) : Conn
     data class Failed(val target: Target?, val message: String) : Conn
+    data class Reconnecting(val target: Target, val attempt: Int, val max: Int, val reason: String?) : Conn
 }
 
 data class TermLine(val sent: Boolean, val text: String)
@@ -97,6 +99,7 @@ class Session(private val context: Context) {
     private var obd: Obd? = null
     private var connectJob: Job? = null
     private var pollJob: Job? = null
+    private var reconnectJob: Job? = null
 
     @Volatile
     private var watched: List<Int> = emptyList()
@@ -112,38 +115,11 @@ class Session(private val context: Context) {
         prefs.lastTarget = target
         connectJob = scope.launch {
             try {
-                _conn.value = Conn.Busy(target, "Opening ${target.kind.label} link")
-                val t = when (target.kind) {
-                    LinkKind.DEMO -> DemoTransport()
-                    else -> {
-                        val manager = context.getSystemService(BluetoothManager::class.java)
-                        val adapter = manager?.adapter ?: throw LinkLostException("This device has no Bluetooth")
-                        val device = adapter.getRemoteDevice(target.address)
-                        if (target.kind == LinkKind.BLE) BleTransport(context, device) else ClassicTransport(device)
-                    }
-                }
-                transport = t
-                t.open()
-                val elm = Elm327(t)
-                elm.onTraffic = { sent, received -> if (logTraffic) appendTerminal(sent, received) }
-                val o = Obd(elm).also { it.protocolChoice = prefs.protocol }
-                obd = o
-                _conn.value = Conn.Busy(target, "Setting up the adapter")
-                val version = o.resetAdapter()
-                val description = o.adapterDescription()
-                _voltage.value = o.voltage()
-                _conn.value = Conn.Busy(target, "Talking to the car")
-                val probe = o.probe()
-                if (probe.online) _supported.value = o.supported(1).filter(::isLivePid)
+                val link = openLink(target) { step -> _conn.value = Conn.Busy(target, step) }
+                val probe = runProbe(link)
                 responsiveness.reset()
                 _hidden.value = emptySet()
-                _conn.value = Conn.Ready(
-                    AdapterInfo(
-                        target, version, description,
-                        probe.protocol.ifEmpty { PROTOCOLS.first { it.first == prefs.protocol }.second },
-                        probe.online, probe.error, (t as? BleTransport)?.layout,
-                    ),
-                )
+                publish(link, probe)
                 startPolling()
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -151,6 +127,62 @@ class Session(private val context: Context) {
                 _conn.value = Conn.Failed(target, e.message ?: e.javaClass.simpleName)
             }
         }
+    }
+
+    /** Everything established by opening a link, kept for building [Conn.Ready]. */
+    private data class Link(val target: Target, val version: String, val description: String, val layout: String?)
+
+    /**
+     * Opens the transport and initialises the adapter — the half of connecting that a
+     * reconnect must repeat. [onStep] narrates progress to the status bar; a retry passes
+     * a no-op so the UI stays on [Conn.Reconnecting]. State learned per car (supported,
+     * hidden, readings) is deliberately NOT reset here.
+     */
+    @SuppressLint("MissingPermission")
+    private suspend fun openLink(target: Target, onStep: (String) -> Unit): Link {
+        onStep("Opening ${target.kind.label} link")
+        val t = when (target.kind) {
+            LinkKind.DEMO -> DemoTransport()
+            else -> {
+                val manager = context.getSystemService(BluetoothManager::class.java)
+                val adapter = manager?.adapter ?: throw LinkLostException("This device has no Bluetooth")
+                val device = adapter.getRemoteDevice(target.address)
+                if (target.kind == LinkKind.BLE) BleTransport(context, device) else ClassicTransport(device)
+            }
+        }
+        transport = t
+        t.open()
+        val elm = Elm327(t)
+        elm.onTraffic = { sent, received -> if (logTraffic) appendTerminal(sent, received) }
+        val o = Obd(elm).also { it.protocolChoice = prefs.protocol }
+        obd = o
+        onStep("Setting up the adapter")
+        val version = o.resetAdapter()
+        val description = o.adapterDescription()
+        _voltage.value = o.voltage()
+        onStep("Talking to the car")
+        return Link(target, version, description, (t as? BleTransport)?.layout)
+    }
+
+    /** Asks the car what it answers; needs the link [openLink] just established. */
+    private suspend fun runProbe(@Suppress("UNUSED_PARAMETER") link: Link): Probe {
+        val o = obd ?: throw LinkLostException("Not connected")
+        return o.probe()
+    }
+
+    /** Publishes the probe result. `_supported` is written only when the car answered (RF6). */
+    private suspend fun publish(link: Link, probe: Probe) {
+        if (probe.online) {
+            val o = obd ?: throw LinkLostException("Not connected")
+            _supported.value = o.supported(1).filter(::isLivePid)
+        }
+        _conn.value = Conn.Ready(
+            AdapterInfo(
+                link.target, link.version, link.description,
+                probe.protocol.ifEmpty { PROTOCOLS.first { it.first == prefs.protocol }.second },
+                probe.online, probe.error, link.layout,
+            ),
+        )
     }
 
     /** Re-checks the car after the user switched the ignition on. */
@@ -203,15 +235,18 @@ class Session(private val context: Context) {
     fun disconnect() {
         _protocolScan.value = null
         connectJob?.cancel()
+        reconnectJob?.cancel()
         pollJob?.cancel()
         stopRecording(offerSave = false)
+        // Idle BEFORE closeLink: an in-flight request failing from this close must
+        // see a non-Ready state, so linkLost's guard drops it (RF3, no retry).
+        _conn.value = Conn.Idle
         closeLink()
         _supported.value = emptyList()
         responsiveness.reset()
         _hidden.value = emptySet()
         _readings.value = emptyMap()
         _voltage.value = null
-        _conn.value = Conn.Idle
     }
 
     private fun closeLink() {
@@ -237,11 +272,67 @@ class Session(private val context: Context) {
     }
 
     private fun linkLost(reason: String?) {
-        val target = (_conn.value as? Conn.Ready)?.info?.target ?: prefs.lastTarget
-        pollJob?.cancel()
-        stopRecording()
-        closeLink()
-        _conn.value = Conn.Failed(target, "Connection lost${reason?.let { ": $it" } ?: ""}")
+        val msg = "Connection lost${reason?.let { ": $it" } ?: ""}"
+        when (val c = _conn.value) {
+            // Only a live Ready link starts a retry: a reconnect already running
+            // (Reconnecting) or an explicit disconnect (Idle) must not spawn another
+            // loop (RF3).
+            is Conn.Ready -> {
+                pollJob?.cancel()
+                closeLink()
+                startReconnect(c.info.target, reason)
+            }
+            // A dying attempt (retryCar/scanProtocols mid-flight) must not hang the
+            // spinner: land in Failed, but never reconnect — not a Ready link (N1/N2).
+            is Conn.Busy -> {
+                pollJob?.cancel()
+                closeLink()
+                _conn.value = Conn.Failed(c.target, msg)
+            }
+            else -> return
+        }
+    }
+
+    /**
+     * Re-opens the link with backoff until [ReconnectPolicy] is spent. Recording,
+     * readings, supported PIDs and hidden state all survive: same car, same link —
+     * the rule retryCar/scanProtocols already follow (RF2).
+     */
+    private fun startReconnect(target: Target, reason: String?) {
+        reconnectJob?.cancel()
+        reconnectJob = scope.launch {
+            var attempt = 1
+            while (true) {
+                val wait = ReconnectPolicy.delayMs(attempt) ?: break
+                _conn.value = Conn.Reconnecting(target, attempt, ReconnectPolicy.MAX, reason)
+                delay(wait)
+                val ok = try {
+                    val link = openLink(target) { /* narrate nowhere: stay on Reconnecting */ }
+                    val probe = runProbe(link)
+                    if (!probe.online) throw LinkLostException("the car is not answering")
+                    publish(link, probe)
+                    true
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    false
+                }
+                if (ok) {
+                    startPolling()
+                    return@launch
+                }
+                closeLink()
+                attempt++
+            }
+            _conn.value = Conn.Failed(target, "Connection lost${reason?.let { ": $it" } ?: ""}")
+        }
+    }
+
+    /** Gives up on the retry; the recording and everything else stay untouched. */
+    fun cancelReconnect() {
+        reconnectJob?.cancel()
+        val r = _conn.value as? Conn.Reconnecting ?: return
+        _conn.value = Conn.Failed(r.target, "Connection lost${r.reason?.let { ": $it" } ?: ""}")
     }
 
     private fun startPolling() {

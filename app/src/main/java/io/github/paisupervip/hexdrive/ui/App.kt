@@ -211,6 +211,18 @@ private fun ConnectionBar(session: Session, conn: Conn, onLive: Boolean, openCon
                 voltage?.let { Pill(it, Palette.sky) }
                 IconButton(onClick = session::disconnect) { Icon(Icons.Close, "ยกเลิกการเชื่อมต่อ", tint = Palette.muted) }
             }
+            is Conn.Reconnecting -> {
+                Dot(Palette.amber)
+                Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                    Text(conn.target.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "กำลังเชื่อมต่อใหม่… (${conn.attempt}/${conn.max})",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Palette.muted,
+                    )
+                }
+                TextButton(onClick = session::cancelReconnect) { Text("ยกเลิก") }
+            }
             is Conn.Failed -> {
                 Dot(Palette.crimson)
                 Text(
