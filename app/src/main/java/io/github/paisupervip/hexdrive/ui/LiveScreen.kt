@@ -283,7 +283,7 @@ private fun RecordButton(session: Session, active: Boolean) {
     }
     if (active) {
         Button(
-            onClick = session::stopRecording,
+            onClick = { session.stopRecording(offerSave = true) },
             colors = ButtonDefaults.buttonColors(containerColor = Palette.crimson),
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(vertical = 14.dp),

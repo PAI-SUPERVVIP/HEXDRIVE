@@ -204,7 +204,7 @@ class Session(private val context: Context) {
         _protocolScan.value = null
         connectJob?.cancel()
         pollJob?.cancel()
-        stopRecording()
+        stopRecording(offerSave = false)
         closeLink()
         _supported.value = emptyList()
         responsiveness.reset()
@@ -332,7 +332,7 @@ class Session(private val context: Context) {
     fun startRecording() {
         val pids = watched.ifEmpty { return }
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-        val file = File(context.cacheDir, "hexdrive-$stamp.csv")
+        val file = RecordingLibrary.uniqueFile(File(context.filesDir, "recordings"), stamp)
         _recording.value = Recording(file, pids)
     }
 
@@ -340,15 +340,19 @@ class Session(private val context: Context) {
     private val _finishedLog = MutableStateFlow<File?>(null)
     val finishedLog: StateFlow<File?> = _finishedLog.asStateFlow()
 
-    /** Stops logging; a log with data is offered for saving even if the link dropped. */
-    fun stopRecording() {
+    /**
+     * Stops logging. Only an explicit user stop ([offerSave]) offers the file for
+     * export; disconnect and a lost link leave it in the library, untouched.
+     */
+    fun stopRecording(offerSave: Boolean = false) {
         val r = _recording.value ?: return
         _recording.value = null
-        if (r.rows > 0) _finishedLog.value = r.file
+        if (r.rows == 0) { r.file.delete(); return }
+        if (offerSave) _finishedLog.value = r.file
     }
 
+    /** Clears the pending-export prompt; the file itself always stays in the library. */
     fun logHandled() {
-        _finishedLog.value?.delete()
         _finishedLog.value = null
     }
 }
