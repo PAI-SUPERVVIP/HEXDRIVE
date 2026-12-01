@@ -2,6 +2,10 @@ package io.github.paisupervip.hexdrive.ui
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -44,8 +48,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import io.github.paisupervip.hexdrive.AdapterInfo
 import io.github.paisupervip.hexdrive.Conn
+import io.github.paisupervip.hexdrive.RecordingLibrary
 import io.github.paisupervip.hexdrive.Session
 import io.github.paisupervip.hexdrive.obd.ProtocolTry
 import io.github.paisupervip.hexdrive.obd.Units
@@ -53,6 +59,9 @@ import io.github.paisupervip.hexdrive.obd.gaugeSlots
 import io.github.paisupervip.hexdrive.obd.milText
 import io.github.paisupervip.hexdrive.obd.orderLive
 import io.github.paisupervip.hexdrive.obd.pidInfo
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Locale
 import kotlinx.coroutines.delay
 
 /** How many gauges the dashboard holds; the picker dialog fills these slots. */
@@ -131,6 +140,34 @@ private fun Dashboard(session: Session, results: Results) {
     var revealHidden by rememberSaveable { mutableStateOf(false) }
     var dashboard by remember { mutableStateOf(session.prefs.dashboard) }
     var picking by remember { mutableStateOf<Int?>(null) }
+
+    val context = LocalContext.current
+    val libraryDir = remember { File(context.filesDir, "recordings") }
+    var library by remember { mutableStateOf(emptyList<File>()) }
+    var showLibrary by remember { mutableStateOf(false) }
+    var exporting by remember { mutableStateOf<File?>(null) }
+    var confirmingDelete by remember { mutableStateOf<File?>(null) }
+    // RecordingLibrary.list() prunes header-only files, and a just-started recording
+    // IS header-only until its first row — the library is only read while nothing records.
+    val refreshLibrary: () -> Unit = {
+        if (session.recording.value == null) library = RecordingLibrary.list(libraryDir)
+    }
+    LaunchedEffect(recording == null) { refreshLibrary() }
+    val openLibrary: () -> Unit = {
+        refreshLibrary()
+        showLibrary = true
+    }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        val file = exporting
+        if (uri != null && file != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } }
+            }
+        }
+        exporting = null
+        refreshLibrary()
+    }
+    LaunchedEffect(exporting) { exporting?.let { exportLauncher.launch(it.name) } }
 
     // The vehicle decides what is listed; this only decides the order it is read in.
     // Hidden PIDs (the ECU stopped answering) are dropped from both lists — display
@@ -239,6 +276,13 @@ private fun Dashboard(session: Session, results: Results) {
                 }
             }
             item { RecordButton(session, recording != null) }
+            if (library.isNotEmpty()) {
+                item {
+                    TextButton(onClick = openLibrary, modifier = Modifier.fillMaxWidth()) {
+                        Text("ไฟล์บันทึก (${library.size})")
+                    }
+                }
+            }
         }
     }
 
@@ -268,6 +312,66 @@ private fun Dashboard(session: Session, results: Results) {
                     }
                 }
             },
+        )
+    }
+
+    if (showLibrary) {
+        AlertDialog(
+            onDismissRequest = { showLibrary = false },
+            confirmButton = { TextButton(onClick = { showLibrary = false }) { Text("ปิด") } },
+            title = { Text("ไฟล์บันทึก") },
+            containerColor = Palette.surface,
+            text = {
+                Column {
+                    Text(
+                        "${library.size} ไฟล์ · ${sizeLabel(library.sumOf { it.length() })}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Palette.muted,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                    if (library.isEmpty()) {
+                        Text("ยังไม่มีไฟล์บันทึก", color = Palette.muted)
+                    } else {
+                        LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                            items(library, key = { it.name }) { file ->
+                                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(stampLabel(file.name), color = Palette.text)
+                                            Text(sizeLabel(file.length()), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+                                        }
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+                                        TextButton(onClick = { shareRecording(context, file) }) { Text("แชร์") }
+                                        TextButton(onClick = { exporting = file }) { Text("บันทึกสำเนา") }
+                                        TextButton(onClick = { confirmingDelete = file }) { Text("ลบ") }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+        )
+    }
+
+    confirmingDelete?.let { file ->
+        AlertDialog(
+            onDismissRequest = { confirmingDelete = null },
+            containerColor = Palette.surface,
+            title = { Text("ลบไฟล์บันทึกนี้?") },
+            text = { Text("${stampLabel(file.name)}\n${sizeLabel(file.length())}") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val deleted = file.delete()
+                    confirmingDelete = null
+                    // A full re-read prunes header-only files, which is unsafe while the
+                    // live recording is header-only — drop the row from state instead.
+                    if (session.recording.value == null) refreshLibrary()
+                    else if (deleted) library = library.filterNot { it == file }
+                }) { Text("ลบ") }
+            },
+            dismissButton = { TextButton(onClick = { confirmingDelete = null }) { Text("ยกเลิก") } },
         )
     }
 }
@@ -305,3 +409,33 @@ private fun RecordButton(session: Session, active: Boolean) {
         }
     }
 }
+
+/** `hexdrive-20261201-101500-1.csv` → `01/12/2026 10:15`; an unparseable name passes through. */
+private fun stampLabel(name: String): String {
+    val m = Regex("""hexdrive-(\d{8}-\d{6})(?:-\d+)?\.csv""").matchEntire(name) ?: return name
+    return runCatching {
+        STAMP_SHOW.format(STAMP_PARSE.parse(m.groupValues[1])!!)
+    }.getOrDefault(name)
+}
+
+private fun sizeLabel(bytes: Long): String = when {
+    bytes >= 1_048_576L -> String.format(Locale.US, "%.1f MB", bytes / 1_048_576.0)
+    bytes >= 1_024L -> String.format(Locale.US, "%.1f KB", bytes / 1_024.0)
+    else -> "$bytes B"
+}
+
+/** Shares a CSV through the app's FileProvider; the chooser carries the read grant. */
+private fun shareRecording(context: Context, file: File) {
+    runCatching {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/csv"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(send, "แชร์"))
+    }
+}
+
+private val STAMP_PARSE = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US)
+private val STAMP_SHOW = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.US)
