@@ -130,7 +130,7 @@ class Session(private val context: Context) {
     }
 
     /** Everything established by opening a link, kept for building [Conn.Ready]. */
-    private data class Link(val target: Target, val version: String, val description: String, val layout: String?)
+    private data class Link(val target: Target, val version: String, val description: String?, val layout: String?)
 
     /**
      * Opens the transport and initialises the adapter — the half of connecting that a
