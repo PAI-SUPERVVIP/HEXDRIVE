@@ -51,4 +51,39 @@ class RecordingTest {
         assertEquals(1, f.readLines().size)
         assertEquals(0, rec.rows)
     }
+
+    @Test
+    fun injColumnAppearsOnlyWhenTheFeatureIsOn() {
+        val on = file()
+        Recording(on, listOf(0x0C), inj = true)
+        assertTrue(on.readLines().first().endsWith(",\"INJ (ms)\""))
+        val off = file()
+        Recording(off, listOf(0x0C))
+        assertFalse(off.readLines().first().contains("INJ"))
+    }
+
+    @Test
+    fun injCellIsComputedFromTheRowRpmAndMap() {
+        val f = file()
+        Recording(f, listOf(0x0C, 0x0B), inj = true).append(
+            mapOf(0x0C to Reading(1700.0, "1700"), 0x0B to Reading(40.0, "40")),
+        )
+        assertTrue(f.readLines()[1].endsWith(",2.106"))
+    }
+
+    @Test
+    fun injCellIsEmptyWhenEitherReadingIsMissing() {
+        val f = file()
+        Recording(f, listOf(0x0C), inj = true).append(mapOf(0x0C to Reading(1700.0, "1700")))
+        assertTrue(f.readLines()[1].matches(Regex("""\d+\.\d{2},1700\.000,""")))
+    }
+
+    @Test
+    fun injCellIsWrittenOutsideIdleToo() {
+        val f = file()
+        Recording(f, listOf(0x0C, 0x0B), inj = true).append(
+            mapOf(0x0C to Reading(3000.0, "3000"), 0x0B to Reading(40.0, "40")),
+        )
+        assertTrue("CSV is not idle-gated: ${f.readLines()[1]}", f.readLines()[1].split(",").last().matches(Regex("""\d+\.\d{3}""")))
+    }
 }
