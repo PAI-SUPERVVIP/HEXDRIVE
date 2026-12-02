@@ -12,13 +12,19 @@ import org.junit.Test
 
 class InjGateTest {
     @Test
-    fun idleWindowsAreInclusive() {
-        listOf(1300.0, 1400.0, 1600.0, 1700.0).forEach { assertTrue("$it must be idle", inIdleWindow(it)) }
+    fun idleSpansEveryFactoryIdleRow() {
+        // The factory table is MAP-flat (idle) for rows 900-1700, so the idle band is one
+        // contiguous range from the lowest row up — not two windows with a gap at 1401-1599,
+        // which is exactly where a real CVT idle sits.
+        listOf(900.0, 1100.0, 1300.0, 1400.0, 1450.0, 1500.0, 1550.0, 1600.0, 1650.0, 1700.0)
+            .forEach { assertTrue("$it must be idle", inIdleWindow(it)) }
     }
 
     @Test
-    fun everythingOutsideIdleIsGatedOff() {
-        listOf(1000.0, 1299.0, 1401.0, 1599.0, 1701.0, 3000.0).forEach { assertFalse("$it must be gated", inIdleWindow(it)) }
+    fun everythingOutsideTheIdleRowsIsGatedOff() {
+        // 0 rpm is the engine stopped, 899 is below the table, 1701+ is where MAP starts mattering.
+        listOf(0.0, 899.0, 1701.0, 1750.0, 3000.0, 8000.0)
+            .forEach { assertFalse("$it must be gated", inIdleWindow(it)) }
     }
 
     @Test
