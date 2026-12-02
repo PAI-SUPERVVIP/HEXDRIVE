@@ -280,6 +280,10 @@ class Obd(private val elm: Elm327) {
         return VehicleInfo(vin, ecus)
     }
 
+    /** The first calibration ID (service $0904) of the first ECU that answers, or null. */
+    suspend fun calibrationId(): String? =
+        info(0x04).values.firstOrNull()?.chunked(16)?.firstOrNull()?.let { ascii(it).trim() }
+
     /** Service $06 on-board monitor results. CAN only; older buses use a different layout. */
     suspend fun tests(): List<TestResult>? {
         if (family == Family.LEGACY) return null
