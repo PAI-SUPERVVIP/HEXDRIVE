@@ -1,0 +1,38 @@
+package io.github.paisupervip.hexdrive
+
+import io.github.paisupervip.hexdrive.obd.injMs
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class InjLookupTest {
+    @Test
+    fun idleAt1700MatchesTheFactoryNote() {
+        // xdf: "idle 2.1-2.3 ms @1700rpm" — 1.190 ms table + 0.916 ms dead time.
+        assertEquals(2.106, injMs(1700.0, 40.0), 0.001)
+    }
+
+    @Test
+    fun idleAnchorsFollowTheTable() {
+        assertEquals(2.125, injMs(1650.0, 40.0), 0.001)  // 1209 us
+        assertEquals(2.370, injMs(1300.0, 40.0), 0.001)  // 1454 us
+        assertEquals(2.298, injMs(1400.0, 40.0), 0.001)  // 1382 us
+    }
+
+    @Test
+    fun interpolatesBetweenRpmRows() {
+        assertEquals(2.1155, injMs(1675.0, 40.0), 0.001) // midpoint of 1209 and 1190
+    }
+
+    @Test
+    fun interpolatesBetweenMapColumns() {
+        assertEquals(1.3355, injMs(8000.0, 13.0), 0.001) // midpoint of 346 and 493
+    }
+
+    @Test
+    fun clampsOutsideTheAxes() {
+        assertEquals(2.400, injMs(500.0, 40.0), 0.001)   // low rpm -> row 900 (1484 us)
+        assertEquals(7.044, injMs(1700.0, 200.0), 0.001) // high map -> col 24 (6128 us)
+        // Duplicated 9600 rows: bracket width is zero; t is forced to 0, never NaN.
+        assertEquals(injMs(9600.0, 40.0), injMs(20_000.0, 40.0), 0.0)
+    }
+}
