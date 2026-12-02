@@ -16,6 +16,7 @@ import io.github.paisupervip.hexdrive.obd.Probe
 import io.github.paisupervip.hexdrive.obd.ProtocolTry
 import io.github.paisupervip.hexdrive.obd.Reading
 import io.github.paisupervip.hexdrive.obd.Responsiveness
+import io.github.paisupervip.hexdrive.obd.injMs
 import io.github.paisupervip.hexdrive.obd.isLivePid
 import io.github.paisupervip.hexdrive.obd.pidInfo
 import kotlinx.coroutines.CoroutineScope
@@ -480,21 +481,30 @@ class Prefs(context: Context) {
 }
 
 /** A CSV log: one column per PID, one row per polling sweep. */
-class Recording(val file: File, private val pids: List<Int>) {
+class Recording(val file: File, private val pids: List<Int>, private val inj: Boolean = false) {
     private val start = System.currentTimeMillis()
     var rows = 0
         private set
 
     init {
-        val header = listOf("time_s") + pids.map { p -> pidInfo(p).let { if (it.unit.isEmpty()) it.name else "${it.name} (${it.unit})" } }
+        val header = listOf("time_s") + pids.map { p -> pidInfo(p).let { if (it.unit.isEmpty()) it.name else "${it.name} (${it.unit})" } } +
+            if (inj) listOf("INJ (ms)") else emptyList()
         file.writeText(header.joinToString(",") { "\"$it\"" } + "\n")
     }
 
     fun append(row: Map<Int, Reading>) {
         if (row.isEmpty()) return
         val t = (System.currentTimeMillis() - start) / 1000.0
-        val cells = listOf(String.format(Locale.US, "%.2f", t)) + pids.map { p -> row[p]?.value?.let { String.format(Locale.US, "%.3f", it) }.orEmpty() }
+        val cells = listOf(String.format(Locale.US, "%.2f", t)) + pids.map { p -> row[p]?.value?.let { String.format(Locale.US, "%.3f", it) }.orEmpty() } +
+            if (inj) listOf(injCell(row)) else emptyList()
         file.appendText(cells.joinToString(",") + "\n")
         rows++
+    }
+
+    /** INJ is computed from the row's RPM and MAP; not idle-gated — the CSV records what was read. */
+    private fun injCell(row: Map<Int, Reading>): String {
+        val rpm = row[0x0C]?.value ?: return ""
+        val map = row[0x0B]?.value ?: return ""
+        return String.format(Locale.US, "%.3f", injMs(rpm, map))
     }
 }
