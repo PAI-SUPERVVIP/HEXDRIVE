@@ -112,4 +112,10 @@ class DemoCarTest {
         assertTrue("never made" in report.verdict)
         assertEquals(listOf("P0171", "P0420"), obd.readDtcs(DtcKind.STORED).first.map { it.code })
     }
+
+    @Test
+    fun readsTheCalibrationIdOnItsOwn() = withCar { obd ->
+        obd.probe()
+        assertEquals("HEXDRIVE-DEMOCAL", obd.calibrationId())
+    }
 }
