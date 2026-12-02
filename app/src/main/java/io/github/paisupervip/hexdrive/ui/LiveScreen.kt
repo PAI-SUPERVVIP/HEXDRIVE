@@ -28,6 +28,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -53,8 +54,12 @@ import io.github.paisupervip.hexdrive.AdapterInfo
 import io.github.paisupervip.hexdrive.Conn
 import io.github.paisupervip.hexdrive.RecordingLibrary
 import io.github.paisupervip.hexdrive.Session
+import io.github.paisupervip.hexdrive.obd.InjState
+import io.github.paisupervip.hexdrive.obd.PCX150_K97F
+import io.github.paisupervip.hexdrive.obd.PCX150_LABEL
 import io.github.paisupervip.hexdrive.obd.ProtocolTry
 import io.github.paisupervip.hexdrive.obd.Units
+import io.github.paisupervip.hexdrive.obd.fmt
 import io.github.paisupervip.hexdrive.obd.gaugeSlots
 import io.github.paisupervip.hexdrive.obd.milText
 import io.github.paisupervip.hexdrive.obd.orderLive
@@ -136,8 +141,11 @@ private fun Dashboard(session: Session, results: Results) {
     val hidden by session.hidden.collectAsState()
     val readings by session.readings.collectAsState()
     val recording by session.recording.collectAsState()
+    val inj by session.inj.collectAsState()
+    val injReading by session.injReading.collectAsState()
     var showAll by rememberSaveable { mutableStateOf(false) }
     var revealHidden by rememberSaveable { mutableStateOf(false) }
+    var pickingInj by rememberSaveable { mutableStateOf(false) }
     var dashboard by remember { mutableStateOf(session.prefs.dashboard) }
     var picking by remember { mutableStateOf<Int?>(null) }
 
@@ -275,6 +283,28 @@ private fun Dashboard(session: Session, results: Results) {
                     }
                 }
             }
+            if (inj is InjState.Active) item {
+                Panel(padding = 0) {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("เวลาฉีดน้ำมัน (INJ · ตารางโรงงาน)", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        Text(
+                            injReading?.let { if (it.atIdle) "${fmt(it.ms, 2)} ms" else "—" } ?: "…",
+                            style = MaterialTheme.typography.bodyMedium.merge(Numbers),
+                            color = Palette.sky,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.weight(0.9f),
+                        )
+                    }
+                }
+            }
+            if (inj is InjState.Unmatched) item {
+                TextButton(onClick = { pickingInj = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("เลือกตารางเชื้อเพลิงเพื่อแสดงค่า INJ")
+                }
+            }
             item { RecordButton(session, recording != null) }
             if (library.isNotEmpty()) {
                 item {
@@ -372,6 +402,43 @@ private fun Dashboard(session: Session, results: Results) {
                 }) { Text("ลบ") }
             },
             dismissButton = { TextButton(onClick = { confirmingDelete = null }) { Text("ยกเลิก") } },
+        )
+    }
+
+    if (pickingInj) {
+        var chosen by remember { mutableStateOf(session.prefs.injOverride) }
+        AlertDialog(
+            onDismissRequest = { pickingInj = false },
+            containerColor = Palette.surface,
+            title = { Text("เลือกตารางเชื้อเพลิง") },
+            text = {
+                Column {
+                    Text(
+                        "ระบบอ่านรหัสกล่องควบคุมอัตโนมัติไม่พบตารางที่รองรับ หรือคุณเคยปิดค่า INJ ไว้ — เลือกรุ่นรถเพื่อแสดงค่า",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Palette.muted,
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    listOf(
+                        null to "ตรวจจับอัตโนมัติ",
+                        PCX150_K97F.id to PCX150_LABEL,
+                        "off" to "ปิดการแสดงค่า INJ",
+                    ).forEach { (key, label) ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                chosen = key
+                                session.setInjOverride(key)
+                                pickingInj = false
+                            },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = chosen == key, onClick = null, modifier = Modifier.padding(10.dp))
+                            Text(label, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { pickingInj = false }) { Text("ปิด") } },
         )
     }
 }

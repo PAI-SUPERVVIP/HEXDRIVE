@@ -45,6 +45,8 @@ import io.github.paisupervip.hexdrive.Conn
 import io.github.paisupervip.hexdrive.Session
 import io.github.paisupervip.hexdrive.obd.AT_CHECKS
 import io.github.paisupervip.hexdrive.obd.AtAnswer
+import io.github.paisupervip.hexdrive.obd.InjState
+import io.github.paisupervip.hexdrive.obd.PCX150_LABEL
 import io.github.paisupervip.hexdrive.obd.PROTOCOLS
 import io.github.paisupervip.hexdrive.obd.TestResult
 import io.github.paisupervip.hexdrive.obd.Units
@@ -59,6 +61,7 @@ fun VehicleScreen(session: Session, r: Results, notify: (String) -> Unit, openCo
     val conn by session.conn.collectAsState()
     val voltage by session.voltage.collectAsState()
     val supported by session.supported.collectAsState()
+    val inj by session.inj.collectAsState()
     val ready = conn as? Conn.Ready
     val online = ready?.info?.carOnline == true
     val scope = rememberCoroutineScope()
@@ -107,6 +110,7 @@ fun VehicleScreen(session: Session, r: Results, notify: (String) -> Unit, openCo
                             Text(e.name ?: "ECU ${e.ecu}", style = MaterialTheme.typography.titleMedium)
                             KeyValue("ที่อยู่", e.ecu, mono = true)
                             e.calibrations.forEach { KeyValue("รหัสการปรับเทียบ", it, mono = true) }
+                            if (inj is InjState.Active) KeyValue("ตารางเชื้อเพลิง (INJ)", PCX150_LABEL, mono = true)
                             e.cvns.forEach { KeyValue("ค่าตรวจสอบการปรับเทียบ (CVN)", it, mono = true) }
                         }
                     }
