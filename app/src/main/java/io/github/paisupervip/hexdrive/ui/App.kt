@@ -202,8 +202,8 @@ private fun ConnectionBar(session: Session, conn: Conn, onLive: Boolean, openCon
             is Conn.Ready -> {
                 Dot(if (conn.info.carOnline) Palette.emerald else Palette.amber)
                 Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                    // The line where the device name used to sit now says which fuel table is in
-                    // force — the detected model, the one we picked, or that there is none.
+                    // The line where the device name used to sit now says which model is in
+                    // force — the detected one, the one we picked, or that there is none.
                     Row(
                         Modifier.fillMaxWidth().clickable { pickingInj = true },
                         verticalAlignment = Alignment.CenterVertically,

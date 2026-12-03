@@ -312,7 +312,7 @@ private fun Dashboard(session: Session, results: Results) {
             }
             if (inj is InjState.Unmatched) item {
                 TextButton(onClick = { pickingInj = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("เลือกตารางเชื้อเพลิงเพื่อแสดงค่า INJ")
+                    Text("เลือกรุ่นรถเพื่อแสดงค่า")
                 }
             }
             item { RecordButton(session, recording != null) }

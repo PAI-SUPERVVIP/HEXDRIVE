@@ -25,14 +25,14 @@ import io.github.paisupervip.hexdrive.Session
 import io.github.paisupervip.hexdrive.obd.InjState
 import io.github.paisupervip.hexdrive.obd.injChoices
 
-/** Shown only while auto has nothing to report — an active table has nothing to explain. */
+/** Shown only while auto has nothing to report — an active model has nothing to explain. */
 private const val UNMATCHED_HINT =
-    "ระบบอ่านรหัสกล่องควบคุมอัตโนมัติไม่พบตารางที่รองรับ หรือคุณเคยปิดค่า INJ ไว้ — เลือกรุ่นรถเพื่อแสดงค่า"
+    "ระบบอ่านรหัสกล่องควบคุมอัตโนมัติไม่พบรุ่นที่รองรับ หรือคุณเคยปิดการแสดงค่า INJ ไว้ — เลือกรุ่นรถเพื่อแสดงค่า"
 
 /**
- * The one "choose a fuel table" menu: auto, every registered model, then off. The top bar and the
- * live screen's unmatched hint both open it, and the entries come from [injChoices] so the wording
- * can only ever originate in the registry.
+ * The one "choose the vehicle model" menu: auto, every registered model, then off. The top bar
+ * and the live screen's unmatched hint both open it, and the entries come from [injChoices] so
+ * the wording can only ever originate in the registry.
  */
 @Composable
 fun InjPickerDialog(session: Session, onDismiss: () -> Unit) {
@@ -41,7 +41,7 @@ fun InjPickerDialog(session: Session, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Palette.surface,
-        title = { Text("เลือกตารางเชื้อเพลิง") },
+        title = { Text("เลือกรุ่นรถ") },
         text = {
             Column {
                 if (inj is InjState.Unmatched) {
