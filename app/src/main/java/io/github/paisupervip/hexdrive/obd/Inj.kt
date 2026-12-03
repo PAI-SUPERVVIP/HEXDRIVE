@@ -7,6 +7,9 @@ package io.github.paisupervip.hexdrive.obd
  * clamped to the axes; the result is always finite.
  */
 fun injMs(rpm: Double, mapKpa: Double): Double {
+    // Engine stopped: rpm 0 means nothing is being injected. The table's clamp to its lowest
+    // row would otherwise report a pulse width that does not exist.
+    if (rpm <= 0.0) return 0.0
     val (r0, r1, rt) = cell(RPM_AXIS, rpm)
     val (m0, m1, mt) = cell(MAP_AXIS, mapKpa)
     val v00 = IAP_US[r0 * MAP_AXIS.size + m0]

@@ -233,7 +233,7 @@ private fun Dashboard(session: Session, results: Results) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         row.forEach { pid ->
                             if (pid == INJ_SLOT) {
-                                Gauge(INJ_PID, injGaugeReading, Modifier.weight(1f)) { }
+                                Gauge(INJ_PID, injGaugeReading, Modifier.weight(1f)) { pickingInj = true }
                             } else {
                                 Gauge(pidInfo(pid), readings[pid], Modifier.weight(1f)) { picking = slots.indexOf(pid) }
                             }
@@ -297,7 +297,7 @@ private fun Dashboard(session: Session, results: Results) {
                                 HorizontalDivider(color = Palette.outline, modifier = Modifier.padding(horizontal = 16.dp))
                             }
                             Row(
-                                Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                                Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { pickingInj = true }.padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text("เวลาฉีดน้ำมัน", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
