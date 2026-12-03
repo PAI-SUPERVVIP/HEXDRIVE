@@ -41,8 +41,10 @@ class CalIdMatchTest {
     }
 
     @Test
-    fun offOverrideShowsNoRowButKeepsThePicker() {
-        assertEquals(InjState.Unmatched, resolveInj("off", "0102990D01", read = true))
+    fun aStaleOffChoiceFromAnOlderVersionFallsBackToAuto() {
+        // The picker no longer offers "off"; an older install's stored choice just behaves
+        // like any unknown id and resolves through auto-detection.
+        assertEquals(InjState.Active(PCX150_K97F), resolveInj("off", "0102990D01", read = true))
     }
 
     @Test
