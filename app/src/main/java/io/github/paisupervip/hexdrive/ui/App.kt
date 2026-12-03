@@ -209,7 +209,7 @@ private fun ConnectionBar(session: Session, conn: Conn, onLive: Boolean, openCon
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            injSelectionLabel(inj, session.prefs.injOverride),
+                            injSelectionLabel(inj),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),

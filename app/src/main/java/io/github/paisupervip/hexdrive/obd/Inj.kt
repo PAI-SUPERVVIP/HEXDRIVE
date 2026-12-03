@@ -44,15 +44,12 @@ val INJ_MODELS: List<InjModel> = listOf(PCX150_K97F, PCX150_K36F, PCX150_K36S)
 /** Menu wording, shared by the picker and the top bar so the two can never drift apart. */
 const val INJ_AUTO_LABEL = "ตรวจจับอัตโนมัติ"
 
-const val INJ_OFF_LABEL = "ปิดการแสดงค่า INJ"
-
 const val INJ_NO_MATCH_LABEL = "ยังไม่ตรวจพบ"
 
-/** The picker's entries: auto, then every registered model, then off. */
+/** The picker's entries: auto, then every registered model. */
 fun injChoices(): List<Pair<String?, String>> =
     listOf<Pair<String?, String>>(null to INJ_AUTO_LABEL) +
-        INJ_MODELS.map { it.id to it.label } +
-        listOf<Pair<String?, String>>("off" to INJ_OFF_LABEL)
+        INJ_MODELS.map { it.id to it.label }
 
 /** Whether INJ can be shown, and why: [Active] with the table, [Unmatched] opens the picker, [Off] shows nothing yet. */
 sealed interface InjState {
@@ -62,12 +59,12 @@ sealed interface InjState {
 }
 
 /**
- * Resolves the INJ state from the stored user [override] (`null` = auto, `"off"` = never,
- * otherwise a model id), the calibration ID read after probing, and whether that read has
- * happened ([read] — until it has, nothing is shown, so no picker hint flashes early).
+ * Resolves the INJ state from the stored user [override] (`null` = auto, otherwise a model id;
+ * a stale `"off"` left by an older version falls through to auto like any unknown id), the
+ * calibration ID read after probing, and whether that read has happened ([read] — until it has,
+ * nothing is shown, so no picker hint flashes early).
  */
 fun resolveInj(override: String?, calId: String?, read: Boolean): InjState = when {
-    override == "off" -> InjState.Unmatched // no row, but the picker stays reachable
     override != null -> MODELS[override]?.let { InjState.Active(it) } ?: auto(calId, read)
     else -> auto(calId, read)
 }
@@ -82,12 +79,10 @@ private val MODELS: Map<String, InjModel> = INJ_MODELS.associateBy { it.id }
 
 /**
  * What the top bar shows for the current choice: the model name whether auto detected it or the
- * user picked it, [INJ_OFF_LABEL] when it was turned off, and [INJ_NO_MATCH_LABEL] when auto has
- * nothing to report yet. An unknown override falls back to whatever auto would say, because
- * [resolveInj] treats it the same way.
+ * user picked it, and [INJ_NO_MATCH_LABEL] when there is nothing to report yet. The label only
+ * ever sees the resolved state — a manual pick and a detection read the same way on purpose.
  */
-fun injSelectionLabel(state: InjState, override: String?): String = when {
-    override == "off" -> INJ_OFF_LABEL
-    state is InjState.Active -> state.model.label
-    else -> INJ_NO_MATCH_LABEL
+fun injSelectionLabel(state: InjState): String = when (state) {
+    is InjState.Active -> state.model.label
+    InjState.Unmatched, InjState.Off -> INJ_NO_MATCH_LABEL
 }

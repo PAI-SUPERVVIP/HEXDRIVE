@@ -136,7 +136,7 @@ class Session(private val context: Context) {
         }
     }
 
-    /** Applies the user's model choice (null = auto, a model id, "off") immediately. */
+    /** Applies the user's model choice (null = auto, otherwise a model id) immediately. */
     fun setInjOverride(value: String?) {
         prefs.injOverride = value
         _inj.value = resolveInj(value, lastCalId, calRead)
@@ -525,7 +525,7 @@ class Prefs(context: Context) {
         get() = p.getString("maintenance", null)
         set(v) = p.edit().putString("maintenance", v).apply()
 
-    /** Fuel table for the INJ readout: null = auto-detect, "pcx150" = force on, "off" = never. */
+    /** Model choice for the INJ readout: null = auto-detect, otherwise a model id. */
     var injOverride: String?
         get() = p.getString("injOverride", null)
         set(v) = p.edit().putString("injOverride", v).apply()
