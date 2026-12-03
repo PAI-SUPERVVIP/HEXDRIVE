@@ -146,8 +146,8 @@ private fun Dashboard(session: Session, results: Results) {
     val recording by session.recording.collectAsState()
     val inj by session.inj.collectAsState()
     val injReading by session.injReading.collectAsState()
-    // Outside idle the value is withheld, so the gauge shows "—" like any other absent reading.
-    val injGaugeReading = injReading?.let { r -> if (r.atIdle) Reading(r.ms, fmt(r.ms, 2)) else Reading(null, "—") }
+    // The readout is shown at every rpm, so the gauge carries the value straight through.
+    val injGaugeReading = injReading?.let { Reading(it.ms, fmt(it.ms, 2)) }
     var showAll by rememberSaveable { mutableStateOf(false) }
     var revealHidden by rememberSaveable { mutableStateOf(false) }
     var pickingInj by rememberSaveable { mutableStateOf(false) }
@@ -302,7 +302,7 @@ private fun Dashboard(session: Session, results: Results) {
                             ) {
                                 Text("เวลาฉีดน้ำมัน", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                                 Text(
-                                    injReading?.let { if (it.atIdle) "${fmt(it.ms, 2)} ms" else "—" } ?: "…",
+                                    injReading?.let { "${fmt(it.ms, 2)} ms" } ?: "…",
                                     style = MaterialTheme.typography.bodyMedium.merge(Numbers),
                                     color = Palette.sky,
                                     textAlign = TextAlign.End,

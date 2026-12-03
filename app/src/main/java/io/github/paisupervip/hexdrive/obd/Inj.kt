@@ -27,35 +27,24 @@ private fun cell(axis: IntArray, v: Double): Triple<Int, Int, Double> {
     return Triple(lo, hi, t)
 }
 
-/**
- * The factory idle rows: 900–1700 rpm, where the table is MAP-flat (manifold pressure does not
- * move the number). One contiguous band from the lowest row up, so a real CVT idle anywhere in
- * there is covered; 0 rpm is a stopped engine and 1701+ is where MAP starts mattering.
- */
-const val IDLE_RPM_MIN = 900.0
-
-const val IDLE_RPM_MAX = 1700.0
-
-fun inIdleWindow(rpm: Double): Boolean = rpm in IDLE_RPM_MIN..IDLE_RPM_MAX
-
 /** Sentinel cell id for the INJ gauge tile. Not a J1979 PID: never watched, never recorded. */
 const val INJ_SLOT = -1
 
 /**
  * A synthetic [Pid] so the INJ readout renders as an ordinary gauge tile. The arc tops out at
- * 3 ms — the factory idle band is 2.1–2.3 ms — and [decode] is never called, since this id is
- * never polled.
+ * 3 ms — the factory idle band is 2.1–2.3 ms — and larger values simply fill the arc; [decode]
+ * is never called, since this id is never polled.
  */
 val INJ_PID = Pid(INJ_SLOT, "เวลาฉีดน้ำมัน", "ms", 0.0, 3.0) { Reading(null, "—") }
 
-/** One computed INJ value: [ms] plus whether the engine was inside the idle window. */
-data class InjReading(val ms: Double, val atIdle: Boolean)
+/** One computed INJ value. Shown at every rpm: the screen no longer filters it to idle. */
+data class InjReading(val ms: Double)
 
 /** Computes INJ from a sweep row's RPM (`0x0C`) and MAP (`0x0B`); null when either is missing. */
 fun injFrom(row: Map<Int, Reading>): InjReading? {
     val rpm = row[0x0C]?.value ?: return null
     val map = row[0x0B]?.value ?: return null
-    return InjReading(injMs(rpm, map), inIdleWindow(rpm))
+    return InjReading(injMs(rpm, map))
 }
 
 /** A fuel table the app can compute INJ from. */
