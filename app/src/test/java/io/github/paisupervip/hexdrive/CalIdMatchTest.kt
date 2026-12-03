@@ -1,6 +1,8 @@
 package io.github.paisupervip.hexdrive
 
 import io.github.paisupervip.hexdrive.obd.InjState
+import io.github.paisupervip.hexdrive.obd.PCX150_K36F
+import io.github.paisupervip.hexdrive.obd.PCX150_K36S
 import io.github.paisupervip.hexdrive.obd.PCX150_K97F
 import io.github.paisupervip.hexdrive.obd.resolveInj
 import org.junit.Assert.assertEquals
@@ -13,8 +15,16 @@ class CalIdMatchTest {
     }
 
     @Test
-    fun otherPcxCalIdsDoNotMatch() {
-        listOf("0101990D01", "0102180D01", "HEXDRIVE-DEMOCAL").forEach {
+    fun eachCatalogModelDetectsOnItsOwnCalibrationId() {
+        // Prefixes come from bin @0x788 and match the ids those ECUs report over $0904.
+        assertEquals(InjState.Active(PCX150_K36F), resolveInj(null, "0101990D01", read = true))
+        assertEquals(InjState.Active(PCX150_K36S), resolveInj(null, "0102180D01", read = true))
+        assertEquals(InjState.Active(PCX150_K97F), resolveInj(null, "0102990D01", read = true))
+    }
+
+    @Test
+    fun otherCalibrationIdsDoNotMatch() {
+        listOf("HEXDRIVE-DEMOCAL", "0000000D01").forEach {
             assertEquals("$it must not match", InjState.Unmatched, resolveInj(null, it, read = true))
         }
     }
@@ -38,6 +48,8 @@ class CalIdMatchTest {
     @Test
     fun manualOverrideWorksWithoutACalId() {
         assertEquals(InjState.Active(PCX150_K97F), resolveInj("pcx150", null, read = false))
+        assertEquals(InjState.Active(PCX150_K36F), resolveInj("pcx150-k36f", null, read = false))
+        assertEquals(InjState.Active(PCX150_K36S), resolveInj("pcx150-k36s", null, read = false))
     }
 
     @Test

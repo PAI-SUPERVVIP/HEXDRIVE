@@ -4,7 +4,6 @@ import io.github.paisupervip.hexdrive.obd.INJ_MODELS
 import io.github.paisupervip.hexdrive.obd.INJ_OFF_LABEL
 import io.github.paisupervip.hexdrive.obd.InjState
 import io.github.paisupervip.hexdrive.obd.PCX150_K97F
-import io.github.paisupervip.hexdrive.obd.PCX150_LABEL
 import io.github.paisupervip.hexdrive.obd.injChoices
 import io.github.paisupervip.hexdrive.obd.injSelectionLabel
 import org.junit.Assert.assertEquals
@@ -15,12 +14,12 @@ import org.junit.Test
 class InjSelectionLabelTest {
     @Test
     fun automaticSaysTheNameItDetected() {
-        assertEquals(PCX150_LABEL, injSelectionLabel(InjState.Active(PCX150_K97F), override = null))
+        assertEquals(PCX150_K97F.label, injSelectionLabel(InjState.Active(PCX150_K97F), override = null))
     }
 
     @Test
     fun aManualChoiceSaysTheNameWePicked() {
-        assertEquals(PCX150_LABEL, injSelectionLabel(InjState.Active(PCX150_K97F), override = "pcx150"))
+        assertEquals(PCX150_K97F.label, injSelectionLabel(InjState.Active(PCX150_K97F), override = "pcx150"))
     }
 
     @Test
@@ -42,7 +41,7 @@ class InjSelectionLabelTest {
     fun anUnknownChoiceFallsBackToWhatAutoWouldSay() {
         // resolveInj() treats an unknown id as auto, so the line must agree with the state.
         assertEquals("ยังไม่ตรวจพบ", injSelectionLabel(InjState.Unmatched, override = "ghost"))
-        assertEquals(PCX150_LABEL, injSelectionLabel(InjState.Active(PCX150_K97F), override = "ghost"))
+        assertEquals(PCX150_K97F.label, injSelectionLabel(InjState.Active(PCX150_K97F), override = "ghost"))
     }
 }
 

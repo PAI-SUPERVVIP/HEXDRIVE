@@ -1,5 +1,7 @@
 package io.github.paisupervip.hexdrive
 
+import io.github.paisupervip.hexdrive.obd.PCX150_K36F_TABLE
+import io.github.paisupervip.hexdrive.obd.PCX150_K97F_TABLE
 import io.github.paisupervip.hexdrive.obd.Reading
 import io.github.paisupervip.hexdrive.obd.pidInfo
 import java.io.File
@@ -55,7 +57,7 @@ class RecordingTest {
     @Test
     fun injColumnAppearsOnlyWhenTheFeatureIsOn() {
         val on = file()
-        Recording(on, listOf(0x0C), inj = true)
+        Recording(on, listOf(0x0C), injTable = PCX150_K97F_TABLE)
         assertTrue(on.readLines().first().endsWith(",\"INJ (ms)\""))
         val off = file()
         Recording(off, listOf(0x0C))
@@ -65,23 +67,33 @@ class RecordingTest {
     @Test
     fun injCellIsComputedFromTheRowRpmAndMap() {
         val f = file()
-        Recording(f, listOf(0x0C, 0x0B), inj = true).append(
+        Recording(f, listOf(0x0C, 0x0B), injTable = PCX150_K97F_TABLE).append(
             mapOf(0x0C to Reading(1700.0, "1700"), 0x0B to Reading(40.0, "40")),
         )
         assertTrue(f.readLines()[1].endsWith(",2.106"))
     }
 
     @Test
+    fun injCellUsesTheRecordingModelsTable() {
+        // The CSV records what the screen showed: K36F at the same row writes its own value.
+        val f = file()
+        Recording(f, listOf(0x0C, 0x0B), injTable = PCX150_K36F_TABLE).append(
+            mapOf(0x0C to Reading(1700.0, "1700"), 0x0B to Reading(40.0, "40")),
+        )
+        assertTrue(f.readLines()[1].endsWith(",2.042"))
+    }
+
+    @Test
     fun injCellIsEmptyWhenEitherReadingIsMissing() {
         val f = file()
-        Recording(f, listOf(0x0C), inj = true).append(mapOf(0x0C to Reading(1700.0, "1700")))
+        Recording(f, listOf(0x0C), injTable = PCX150_K97F_TABLE).append(mapOf(0x0C to Reading(1700.0, "1700")))
         assertTrue(f.readLines()[1].matches(Regex("""\d+\.\d{2},1700\.000,""")))
     }
 
     @Test
     fun injCellIsWrittenOutsideIdleToo() {
         val f = file()
-        Recording(f, listOf(0x0C, 0x0B), inj = true).append(
+        Recording(f, listOf(0x0C, 0x0B), injTable = PCX150_K97F_TABLE).append(
             mapOf(0x0C to Reading(3000.0, "3000"), 0x0B to Reading(40.0, "40")),
         )
         assertTrue("CSV is not idle-gated: ${f.readLines()[1]}", f.readLines()[1].split(",").last().matches(Regex("""\d+\.\d{3}""")))
