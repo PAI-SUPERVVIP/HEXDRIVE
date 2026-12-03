@@ -531,11 +531,10 @@ class Prefs(context: Context) {
         set(v) = p.edit().putString("injOverride", v).apply()
 }
 
-/** A CSV log: one column per PID, one row per polling sweep. */
 /**
- * One CSV log. [injTable] is the model's table captured when the recording starts — or null
- * for no INJ column — so one file is written against exactly one calibration even if the user
- * switches models mid-recording.
+ * One CSV log: one column per PID, one row per polling sweep. [injTable] is the model's table
+ * captured when the recording starts — or null for no INJ column — so one file is written
+ * against exactly one calibration even if the user switches models mid-recording.
  */
 class Recording(val file: File, private val pids: List<Int>, private val injTable: FuelTable? = null) {
     private val start = System.currentTimeMillis()
