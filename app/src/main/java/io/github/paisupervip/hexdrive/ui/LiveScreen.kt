@@ -28,7 +28,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -62,7 +61,6 @@ import io.github.paisupervip.hexdrive.obd.Reading
 import io.github.paisupervip.hexdrive.obd.Units
 import io.github.paisupervip.hexdrive.obd.fmt
 import io.github.paisupervip.hexdrive.obd.gaugeSlots
-import io.github.paisupervip.hexdrive.obd.injChoices
 import io.github.paisupervip.hexdrive.obd.milText
 import io.github.paisupervip.hexdrive.obd.orderLive
 import io.github.paisupervip.hexdrive.obd.pidInfo
@@ -420,38 +418,7 @@ private fun Dashboard(session: Session, results: Results) {
         )
     }
 
-    if (pickingInj) {
-        var chosen by remember { mutableStateOf(session.prefs.injOverride) }
-        AlertDialog(
-            onDismissRequest = { pickingInj = false },
-            containerColor = Palette.surface,
-            title = { Text("เลือกตารางเชื้อเพลิง") },
-            text = {
-                Column {
-                    Text(
-                        "ระบบอ่านรหัสกล่องควบคุมอัตโนมัติไม่พบตารางที่รองรับ หรือคุณเคยปิดค่า INJ ไว้ — เลือกรุ่นรถเพื่อแสดงค่า",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Palette.muted,
-                    )
-                    Spacer(Modifier.size(8.dp))
-                    injChoices().forEach { (key, label) ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable {
-                                chosen = key
-                                session.setInjOverride(key)
-                                pickingInj = false
-                            },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = chosen == key, onClick = null, modifier = Modifier.padding(10.dp))
-                            Text(label, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { pickingInj = false }) { Text("ปิด") } },
-        )
-    }
+    if (pickingInj) InjPickerDialog(session) { pickingInj = false }
 }
 
 @Composable
