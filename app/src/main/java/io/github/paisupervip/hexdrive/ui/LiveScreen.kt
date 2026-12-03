@@ -54,10 +54,13 @@ import io.github.paisupervip.hexdrive.AdapterInfo
 import io.github.paisupervip.hexdrive.Conn
 import io.github.paisupervip.hexdrive.RecordingLibrary
 import io.github.paisupervip.hexdrive.Session
+import io.github.paisupervip.hexdrive.obd.INJ_PID
+import io.github.paisupervip.hexdrive.obd.INJ_SLOT
 import io.github.paisupervip.hexdrive.obd.InjState
 import io.github.paisupervip.hexdrive.obd.PCX150_K97F
 import io.github.paisupervip.hexdrive.obd.PCX150_LABEL
 import io.github.paisupervip.hexdrive.obd.ProtocolTry
+import io.github.paisupervip.hexdrive.obd.Reading
 import io.github.paisupervip.hexdrive.obd.Units
 import io.github.paisupervip.hexdrive.obd.fmt
 import io.github.paisupervip.hexdrive.obd.gaugeSlots
@@ -143,6 +146,8 @@ private fun Dashboard(session: Session, results: Results) {
     val recording by session.recording.collectAsState()
     val inj by session.inj.collectAsState()
     val injReading by session.injReading.collectAsState()
+    // Outside idle the value is withheld, so the gauge shows "—" like any other absent reading.
+    val injGaugeReading = injReading?.let { r -> if (r.atIdle) Reading(r.ms, fmt(r.ms, 2)) else Reading(null, "—") }
     var showAll by rememberSaveable { mutableStateOf(false) }
     var revealHidden by rememberSaveable { mutableStateOf(false) }
     var pickingInj by rememberSaveable { mutableStateOf(false) }
@@ -187,6 +192,8 @@ private fun Dashboard(session: Session, results: Results) {
         gaugeSlots(dashboard, gaugeable, MAX_GAUGES)
     }
     val watched = if (showAll) ordered else slots
+    // The INJ tile rides along in the gauge grid, but it is not a PID, so it never joins `watched`.
+    val gaugeCells = if (inj is InjState.Active) slots + INJ_SLOT else slots
     DisposableEffect(watched) {
         session.watch(watched)
         onDispose { session.watch(emptyList()) }
@@ -222,10 +229,14 @@ private fun Dashboard(session: Session, results: Results) {
                 if (slots.isEmpty()) item {
                     Text("รถคันนี้ไม่ส่งค่าข้อมูลสดแบบตัวเลข", color = Palette.muted)
                 }
-                items(slots.chunked(columns)) { row ->
+                items(gaugeCells.chunked(columns)) { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         row.forEach { pid ->
-                            Gauge(pidInfo(pid), readings[pid], Modifier.weight(1f)) { picking = slots.indexOf(pid) }
+                            if (pid == INJ_SLOT) {
+                                Gauge(INJ_PID, injGaugeReading, Modifier.weight(1f)) { }
+                            } else {
+                                Gauge(pidInfo(pid), readings[pid], Modifier.weight(1f)) { picking = slots.indexOf(pid) }
+                            }
                         }
                         repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                     }
@@ -280,23 +291,25 @@ private fun Dashboard(session: Session, results: Results) {
                             }
                             if (i < displayed.lastIndex) HorizontalDivider(color = Palette.outline, modifier = Modifier.padding(horizontal = 16.dp))
                         }
-                    }
-                }
-            }
-            if (inj is InjState.Active) item {
-                Panel(padding = 0) {
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("เวลาฉีดน้ำมัน (INJ · ตารางโรงงาน)", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        Text(
-                            injReading?.let { if (it.atIdle) "${fmt(it.ms, 2)} ms" else "—" } ?: "…",
-                            style = MaterialTheme.typography.bodyMedium.merge(Numbers),
-                            color = Palette.sky,
-                            textAlign = TextAlign.End,
-                            modifier = Modifier.weight(0.9f),
-                        )
+                        // Last row of the same panel, so it reads like every other value on screen.
+                        if (inj is InjState.Active) {
+                            if (displayed.isNotEmpty() || lamp != null) {
+                                HorizontalDivider(color = Palette.outline, modifier = Modifier.padding(horizontal = 16.dp))
+                            }
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("เวลาฉีดน้ำมัน", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                Text(
+                                    injReading?.let { if (it.atIdle) "${fmt(it.ms, 2)} ms" else "—" } ?: "…",
+                                    style = MaterialTheme.typography.bodyMedium.merge(Numbers),
+                                    color = Palette.sky,
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier.weight(0.9f),
+                                )
+                            }
+                        }
                     }
                 }
             }
