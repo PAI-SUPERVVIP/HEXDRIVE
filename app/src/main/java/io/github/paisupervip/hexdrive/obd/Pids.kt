@@ -324,7 +324,9 @@ fun orderLive(supported: Iterable<Int>): List<Int> {
  * offered.
  */
 fun gaugeSlots(dashboard: List<Int>, gaugeable: List<Int>, max: Int): List<Int> {
-    val chosen = dashboard.filter { it in gaugeable }.toMutableList()
+    // INJ_SLOT is a value a gauge may show, but it is not a pollable pid, so `gaugeable` never
+    // lists it: keep the saved choice explicitly, and never gap-fill an empty slot with it.
+    val chosen = dashboard.filter { it in gaugeable || it == INJ_SLOT }.toMutableList()
     for (p in gaugeable) if (chosen.size < max && p !in chosen) chosen += p
     return chosen.take(max)
 }

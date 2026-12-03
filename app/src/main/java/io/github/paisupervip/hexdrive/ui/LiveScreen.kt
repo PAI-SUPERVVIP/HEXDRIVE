@@ -191,9 +191,8 @@ private fun Dashboard(session: Session, results: Results) {
     val slots = remember(dashboard, supported, hidden) {
         gaugeSlots(dashboard, gaugeable, MAX_GAUGES)
     }
-    val watched = if (showAll) ordered else slots
-    // The INJ tile rides along in the gauge grid, but it is not a PID, so it never joins `watched`.
-    val gaugeCells = if (inj is InjState.Active) slots + INJ_SLOT else slots
+    // INJ is a chosen slot value, not a pollable pid, so it never joins the watch list.
+    val watched = if (showAll) ordered else slots.filter { it != INJ_SLOT }
     DisposableEffect(watched) {
         session.watch(watched)
         onDispose { session.watch(emptyList()) }
@@ -229,13 +228,14 @@ private fun Dashboard(session: Session, results: Results) {
                 if (slots.isEmpty()) item {
                     Text("รถคันนี้ไม่ส่งค่าข้อมูลสดแบบตัวเลข", color = Palette.muted)
                 }
-                items(gaugeCells.chunked(columns)) { row ->
+                items(slots.chunked(columns)) { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         row.forEach { pid ->
+                            val openPicker = { picking = slots.indexOf(pid) }
                             if (pid == INJ_SLOT) {
-                                Gauge(INJ_PID, injGaugeReading, Modifier.weight(1f)) { pickingInj = true }
+                                Gauge(INJ_PID, injGaugeReading, Modifier.weight(1f), openPicker)
                             } else {
-                                Gauge(pidInfo(pid), readings[pid], Modifier.weight(1f)) { picking = slots.indexOf(pid) }
+                                Gauge(pidInfo(pid), readings[pid], Modifier.weight(1f), openPicker)
                             }
                         }
                         repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -297,7 +297,7 @@ private fun Dashboard(session: Session, results: Results) {
                                 HorizontalDivider(color = Palette.outline, modifier = Modifier.padding(horizontal = 16.dp))
                             }
                             Row(
-                                Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { pickingInj = true }.padding(horizontal = 16.dp, vertical = 10.dp),
+                                Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text("เวลาฉีดน้ำมัน", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
@@ -336,9 +336,12 @@ private fun Dashboard(session: Session, results: Results) {
             title = { Text("เลือกค่าที่จะแสดงบนมาตรวัดนี้") },
             containerColor = Palette.surface,
             text = {
+                // INJ joins the full list of values this car can show, so any slot can be
+                // swapped to it — and swapped back to rpm, temperature, or anything else.
+                val choices = if (inj is InjState.Active) gaugeable + INJ_SLOT else gaugeable
                 LazyColumn {
-                    items(gaugeable) { pid ->
-                        val info = pidInfo(pid)
+                    items(choices) { pid ->
+                        val info = if (pid == INJ_SLOT) INJ_PID else pidInfo(pid)
                         Text(
                             info.display + if (info.unit.isNotEmpty()) "  ·  ${Units.convert(0.0, info.unit).second}" else "",
                             color = if (pid in slots) Palette.sky else Palette.text,
