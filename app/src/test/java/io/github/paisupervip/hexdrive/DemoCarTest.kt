@@ -4,7 +4,10 @@ import io.github.paisupervip.hexdrive.elm.DemoCar
 import io.github.paisupervip.hexdrive.elm.DemoTransport
 import io.github.paisupervip.hexdrive.elm.Elm327
 import io.github.paisupervip.hexdrive.obd.DtcKind
+import io.github.paisupervip.hexdrive.obd.InjState
 import io.github.paisupervip.hexdrive.obd.Obd
+import io.github.paisupervip.hexdrive.obd.PCX150_K97F
+import io.github.paisupervip.hexdrive.obd.resolveInj
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -79,7 +82,7 @@ class DemoCarTest {
         assertEquals("DEMO0PENOBD000001", info.vin)
         assertEquals(listOf("7E8", "7E9"), info.ecus.map { it.ecu })
         assertEquals("ECM – EngineControl", info.ecus[0].name)
-        assertEquals(listOf("HEXDRIVE-DEMOCAL"), info.ecus[0].calibrations)
+        assertEquals(listOf("0102990D01"), info.ecus[0].calibrations)
         assertEquals(listOf("1A2B3C4D"), info.ecus[0].cvns)
     }
 
@@ -116,6 +119,14 @@ class DemoCarTest {
     @Test
     fun readsTheCalibrationIdOnItsOwn() = withCar { obd ->
         obd.probe()
-        assertEquals("HEXDRIVE-DEMOCAL", obd.calibrationId())
+        assertEquals("0102990D01", obd.calibrationId())
+    }
+
+    @Test
+    fun demoCalIdActivatesThePcx150TableOnItsOwn() = withCar { obd ->
+        // The simulated car must auto-select the INJ table the way the real one does, so the
+        // readout can be exercised without a bike on the bench.
+        obd.probe()
+        assertEquals(InjState.Active(PCX150_K97F), resolveInj(null, obd.calibrationId(), read = true))
     }
 }
