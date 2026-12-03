@@ -10,6 +10,7 @@ import io.github.paisupervip.hexdrive.elm.Elm327
 import io.github.paisupervip.hexdrive.elm.ElmTimeoutException
 import io.github.paisupervip.hexdrive.elm.LinkLostException
 import io.github.paisupervip.hexdrive.elm.Transport
+import io.github.paisupervip.hexdrive.obd.FuelTable
 import io.github.paisupervip.hexdrive.obd.InjReading
 import io.github.paisupervip.hexdrive.obd.InjState
 import io.github.paisupervip.hexdrive.obd.Obd
@@ -19,7 +20,6 @@ import io.github.paisupervip.hexdrive.obd.ProtocolTry
 import io.github.paisupervip.hexdrive.obd.Reading
 import io.github.paisupervip.hexdrive.obd.Responsiveness
 import io.github.paisupervip.hexdrive.obd.injFrom
-import io.github.paisupervip.hexdrive.obd.injMs
 import io.github.paisupervip.hexdrive.obd.isLivePid
 import io.github.paisupervip.hexdrive.obd.pidInfo
 import io.github.paisupervip.hexdrive.obd.resolveInj
@@ -136,7 +136,7 @@ class Session(private val context: Context) {
         }
     }
 
-    /** Applies the user's fuel-table choice (null = auto, "pcx150", "off") immediately. */
+    /** Applies the user's model choice (null = auto, a model id, "off") immediately. */
     fun setInjOverride(value: String?) {
         prefs.injOverride = value
         _inj.value = resolveInj(value, lastCalId, calRead)
@@ -422,7 +422,7 @@ class Session(private val context: Context) {
                             row[pid] = reading
                             _readings.update { it + (pid to reading) }
                         }
-                        _injReading.value = if (_inj.value is InjState.Active) injFrom(row) else null
+                        _injReading.value = (_inj.value as? InjState.Active)?.let { injFrom(row, it.model) }
                         _recording.value?.append(row)
                     }
                 }
@@ -471,7 +471,7 @@ class Session(private val context: Context) {
         val cols = withInjPids(pids)
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
         val file = RecordingLibrary.uniqueFile(File(context.filesDir, "recordings"), stamp)
-        _recording.value = Recording(file, cols, inj = _inj.value is InjState.Active)
+        _recording.value = Recording(file, cols, injTable = (_inj.value as? InjState.Active)?.model?.table)
     }
 
     /** A finished log waiting for the user to choose where to save it. */
@@ -532,14 +532,19 @@ class Prefs(context: Context) {
 }
 
 /** A CSV log: one column per PID, one row per polling sweep. */
-class Recording(val file: File, private val pids: List<Int>, private val inj: Boolean = false) {
+/**
+ * One CSV log. [injTable] is the model's table captured when the recording starts — or null
+ * for no INJ column — so one file is written against exactly one calibration even if the user
+ * switches models mid-recording.
+ */
+class Recording(val file: File, private val pids: List<Int>, private val injTable: FuelTable? = null) {
     private val start = System.currentTimeMillis()
     var rows = 0
         private set
 
     init {
         val header = listOf("time_s") + pids.map { p -> pidInfo(p).let { if (it.unit.isEmpty()) it.name else "${it.name} (${it.unit})" } } +
-            if (inj) listOf("INJ (ms)") else emptyList()
+            if (injTable != null) listOf("INJ (ms)") else emptyList()
         file.writeText(header.joinToString(",") { "\"$it\"" } + "\n")
     }
 
@@ -547,15 +552,16 @@ class Recording(val file: File, private val pids: List<Int>, private val inj: Bo
         if (row.isEmpty()) return
         val t = (System.currentTimeMillis() - start) / 1000.0
         val cells = listOf(String.format(Locale.US, "%.2f", t)) + pids.map { p -> row[p]?.value?.let { String.format(Locale.US, "%.3f", it) }.orEmpty() } +
-            if (inj) listOf(injCell(row)) else emptyList()
+            if (injTable != null) listOf(injCell(row)) else emptyList()
         file.appendText(cells.joinToString(",") + "\n")
         rows++
     }
 
     /** INJ is computed from the row's RPM and MAP; not idle-gated — the CSV records what was read. */
     private fun injCell(row: Map<Int, Reading>): String {
+        val table = injTable ?: return ""
         val rpm = row[0x0C]?.value ?: return ""
         val map = row[0x0B]?.value ?: return ""
-        return String.format(Locale.US, "%.3f", injMs(rpm, map))
+        return String.format(Locale.US, "%.3f", table.pulseMs(rpm, map))
     }
 }
