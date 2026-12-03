@@ -50,10 +50,30 @@ fun injFrom(row: Map<Int, Reading>): InjReading? {
     return InjReading(injMs(rpm, map))
 }
 
-/** A fuel table the app can compute INJ from. */
-data class InjModel(val id: String, val label: String)
+/**
+ * A fuel table the app can compute INJ from. [calPrefix] is the head of the calibration id
+ * (`$0904`) that identifies the car the table belongs to, so auto-detection walks the whole
+ * registry instead of hardcoding one prefix: adding a model is one line here plus its table file.
+ */
+data class InjModel(val id: String, val label: String, val calPrefix: String)
 
-val PCX150_K97F = InjModel("pcx150", PCX150_LABEL)
+val PCX150_K97F = InjModel("pcx150", PCX150_LABEL, CAL_ID_PREFIX)
+
+/** Every table the app ships, in the order the picker offers them. */
+val INJ_MODELS: List<InjModel> = listOf(PCX150_K97F)
+
+/** Menu wording, shared by the picker and the top bar so the two can never drift apart. */
+const val INJ_AUTO_LABEL = "ตรวจจับอัตโนมัติ"
+
+const val INJ_OFF_LABEL = "ปิดการแสดงค่า INJ"
+
+const val INJ_NO_MATCH_LABEL = "ยังไม่ตรวจพบ"
+
+/** The picker's entries: auto, then every registered model, then off. */
+fun injChoices(): List<Pair<String?, String>> =
+    listOf<Pair<String?, String>>(null to INJ_AUTO_LABEL) +
+        INJ_MODELS.map { it.id to it.label } +
+        listOf<Pair<String?, String>>("off" to INJ_OFF_LABEL)
 
 /** Whether INJ can be shown, and why: [Active] with the table, [Unmatched] opens the picker, [Off] shows nothing yet. */
 sealed interface InjState {
@@ -75,8 +95,20 @@ fun resolveInj(override: String?, calId: String?, read: Boolean): InjState = whe
 
 private fun auto(calId: String?, read: Boolean): InjState = when {
     !read -> InjState.Off
-    calId?.take(CAL_ID_PREFIX.length) == CAL_ID_PREFIX -> InjState.Active(PCX150_K97F)
-    else -> InjState.Unmatched
+    else -> INJ_MODELS.firstOrNull { calId?.take(it.calPrefix.length) == it.calPrefix }
+        ?.let { InjState.Active(it) } ?: InjState.Unmatched
 }
 
-private val MODELS = mapOf(PCX150_K97F.id to PCX150_K97F)
+private val MODELS: Map<String, InjModel> = INJ_MODELS.associateBy { it.id }
+
+/**
+ * What the top bar shows for the current choice: the model name whether auto detected it or the
+ * user picked it, [INJ_OFF_LABEL] when it was turned off, and [INJ_NO_MATCH_LABEL] when auto has
+ * nothing to report yet. An unknown override falls back to whatever auto would say, because
+ * [resolveInj] treats it the same way.
+ */
+fun injSelectionLabel(state: InjState, override: String?): String = when {
+    override == "off" -> INJ_OFF_LABEL
+    state is InjState.Active -> state.model.label
+    else -> INJ_NO_MATCH_LABEL
+}

@@ -57,13 +57,12 @@ import io.github.paisupervip.hexdrive.Session
 import io.github.paisupervip.hexdrive.obd.INJ_PID
 import io.github.paisupervip.hexdrive.obd.INJ_SLOT
 import io.github.paisupervip.hexdrive.obd.InjState
-import io.github.paisupervip.hexdrive.obd.PCX150_K97F
-import io.github.paisupervip.hexdrive.obd.PCX150_LABEL
 import io.github.paisupervip.hexdrive.obd.ProtocolTry
 import io.github.paisupervip.hexdrive.obd.Reading
 import io.github.paisupervip.hexdrive.obd.Units
 import io.github.paisupervip.hexdrive.obd.fmt
 import io.github.paisupervip.hexdrive.obd.gaugeSlots
+import io.github.paisupervip.hexdrive.obd.injChoices
 import io.github.paisupervip.hexdrive.obd.milText
 import io.github.paisupervip.hexdrive.obd.orderLive
 import io.github.paisupervip.hexdrive.obd.pidInfo
@@ -435,11 +434,7 @@ private fun Dashboard(session: Session, results: Results) {
                         color = Palette.muted,
                     )
                     Spacer(Modifier.size(8.dp))
-                    listOf(
-                        null to "ตรวจจับอัตโนมัติ",
-                        PCX150_K97F.id to PCX150_LABEL,
-                        "off" to "ปิดการแสดงค่า INJ",
-                    ).forEach { (key, label) ->
+                    injChoices().forEach { (key, label) ->
                         Row(
                             Modifier.fillMaxWidth().clickable {
                                 chosen = key
