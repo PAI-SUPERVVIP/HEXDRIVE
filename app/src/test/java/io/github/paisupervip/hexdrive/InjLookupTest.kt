@@ -29,6 +29,14 @@ class InjLookupTest {
     }
 
     @Test
+    fun stoppedEngineReadsZero() {
+        // Engine off but still connected: rpm is 0, nothing is being injected, so the table's
+        // clamp to row 900 must not masquerade as a pulse width.
+        assertEquals(0.0, injMs(0.0, 40.0), 0.0)
+        assertEquals(0.0, injMs(0.0, 100.0), 0.0)
+    }
+
+    @Test
     fun clampsOutsideTheAxes() {
         assertEquals(2.400, injMs(500.0, 40.0), 0.001)   // low rpm -> row 900 (1484 us)
         assertEquals(7.044, injMs(1700.0, 200.0), 0.001) // high map -> col 24 (6128 us)
