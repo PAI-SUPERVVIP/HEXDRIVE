@@ -334,7 +334,29 @@ fun gaugeSlots(dashboard: List<Int>, gaugeable: List<Int>, max: Int): List<Int> 
 /** PIDs that are support bitmaps or are shown elsewhere (readiness, freeze-frame DTC). */
 private val META = setOf(0x00, 0x01, 0x02, 0x20, 0x40, 0x41, 0x60, 0x80, 0xA0, 0xC0, 0xE0)
 
-fun isLivePid(id: Int) = id !in META
+/**
+ * The 65 PIDs that describe car-only hardware a motorcycle never has: accelerator pedals,
+ * bank 2+, sensors 2-8, evap, catalyst temperatures, torque, hybrid pack. Survey basis: a
+ * real Honda CRF 300L answers none of them, and a bike's supported bitmap is often
+ * optimistic garbage that claims an accelerator pedal. Nothing is deleted — [pidInfo],
+ * [TH_NAMES] and the CSV reports keep all 101 definitions — the app stops offering them.
+ */
+private val CAR_ONLY = setOf(
+    0x08, 0x09, 0x0A, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1D, 0x1E,
+    0x22, 0x23, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x2B, 0x2D, 0x32, 0x35,
+    0x36, 0x37, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F, 0x43, 0x45,
+    0x47, 0x48, 0x49, 0x4A, 0x4B, 0x4C, 0x4F, 0x50, 0x52, 0x53, 0x54, 0x55,
+    0x56, 0x57, 0x58, 0x59, 0x5A, 0x5B, 0x5E, 0x5F, 0x61, 0x62, 0x63, 0x64,
+    0x66, 0x67, 0x68, 0x8E, 0xA2,
+)
+
+/**
+ * Whether [id] may reach the live screen: not a bitmap/readiness header ([META]) and not
+ * car-only ([CAR_ONLY]). Every consumer reads through this one predicate — the live rows,
+ * the poll loop, the CSV columns and the freeze-frame values — so switching a PID off here
+ * stops it everywhere at once.
+ */
+fun isLivePid(id: Int) = id !in META && id !in CAR_ONLY
 
 /** Whether [id] has a real definition, rather than the raw-bytes fallback from [pidInfo]. */
 fun isKnownPid(id: Int): Boolean = id in BY_ID
