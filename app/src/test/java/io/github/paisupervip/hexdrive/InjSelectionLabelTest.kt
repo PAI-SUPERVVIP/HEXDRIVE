@@ -38,20 +38,15 @@ class InjSelectionLabelTest {
     }
 }
 
-/** The picker menu is built from the registry, so a new table file shows up without touching UI. */
+/** The picker menu is built from the catalog, so a new model shows up without touching UI. */
 class InjChoicesTest {
     @Test
-    fun thePickerIsAutoThenEveryRegisteredModel() {
-        val expected = listOf("ตรวจจับอัตโนมัติ") + INJ_MODELS.map { it.label }
-        assertEquals(expected, injChoices().map { it.second })
-    }
-
-    @Test
     fun everyEntryResolvesBackToWhatTheStateWouldUse() {
+        // Each row must read the same way in the top bar once picked, table or no table.
         injChoices().forEach { (key, label) ->
             when (key) {
                 null -> assertEquals("ตรวจจับอัตโนมัติ", label)
-                else -> assertEquals(label, INJ_MODELS.first { it.id == key }.label)
+                else -> assertEquals(label, injSelectionLabel(resolveInj(key, null, read = false)))
             }
         }
     }

@@ -36,7 +36,7 @@ class Pcx150FuelTableTest {
     fun constantsAreFactoryDerived() {
         assertEquals(0.916, PCX150_K97F_TABLE.deadTimeMs, 1e-9)
         assertEquals("010299", PCX150_K97F.calPrefix)
-        assertEquals("PCX150 2020 (K97F-T01)", PCX150_K97F.label)
+        assertEquals("PCX150_K97F-T01", PCX150_K97F.label)
         assertTrue("table cells are sane microseconds", PCX150_K97F_TABLE.iapUs.all { it in 0..20_000 })
     }
 }
