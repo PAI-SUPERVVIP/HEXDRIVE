@@ -7,7 +7,6 @@ import io.github.paisupervip.hexdrive.obd.injChoices
 import io.github.paisupervip.hexdrive.obd.injSelectionLabel
 import io.github.paisupervip.hexdrive.obd.resolveInj
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The one line the top bar shows: which model is in force, and how it got there. */
@@ -52,9 +51,16 @@ class InjChoicesTest {
     }
 
     @Test
-    fun everyModelCarriesTheCalibrationPrefixAutoDetectsOn() {
-        // Without a prefix the model is reachable only by hand — auto would never find it.
-        assertTrue(INJ_MODELS.isNotEmpty())
-        INJ_MODELS.forEach { model -> assertTrue("${model.id} has no calPrefix", model.calPrefix.isNotEmpty()) }
+    fun onlyModelsWithACalibrationPrefixAreAutoDetected() {
+        // The catalog carries no calibration ids: those 53 models are reachable only by hand.
+        val prefixes = INJ_MODELS.map { it.calPrefix }.filter { it.isNotEmpty() }
+        assertEquals(setOf("010199", "010218", "010299"), prefixes.toSet())
+        assertEquals(prefixes.size, prefixes.distinct().size)
+    }
+
+    @Test
+    fun autoNeverMatchesAModelWithoutACalibrationPrefix() {
+        // An empty prefix must not swallow every calibration id that comes along.
+        assertEquals(InjState.Unmatched, resolveInj(null, "9999990D01", read = true))
     }
 }

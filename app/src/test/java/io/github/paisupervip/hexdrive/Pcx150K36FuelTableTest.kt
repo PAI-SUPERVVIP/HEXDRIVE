@@ -1,12 +1,16 @@
 package io.github.paisupervip.hexdrive
 
+import io.github.paisupervip.hexdrive.obd.CATALOG_MODELS
 import io.github.paisupervip.hexdrive.obd.INJ_MODELS
+import io.github.paisupervip.hexdrive.obd.InjState
 import io.github.paisupervip.hexdrive.obd.PCX150_K36F
 import io.github.paisupervip.hexdrive.obd.PCX150_K36F_TABLE
 import io.github.paisupervip.hexdrive.obd.PCX150_K36S
 import io.github.paisupervip.hexdrive.obd.PCX150_K36S_TABLE
-import io.github.paisupervip.hexdrive.obd.PCX150_K97F
+import io.github.paisupervip.hexdrive.obd.TABLED_MODELS
+import io.github.paisupervip.hexdrive.obd.resolveInj
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The two other PCX150 tables from the catalog: p019 (K36F-T01) and p021 (K36S-T31). */
@@ -57,6 +61,19 @@ class Pcx150K36FuelTableTest {
 
     @Test
     fun theRegistryOffersEveryCatalogModelInThePicker() {
-        assertEquals(listOf(PCX150_K97F, PCX150_K36F, PCX150_K36S), INJ_MODELS)
+        // Every picker entry computes INJ — except the two factory tables that are
+        // volumes (mm3/st) and cannot become a pulse width.
+        val withoutTable = setOf("p006", "p010")
+        val expected = CATALOG_MODELS.map { it.id }.filterNot { it in withoutTable }.toSet()
+        assertEquals(expected, TABLED_MODELS.keys)
+        CATALOG_MODELS.forEach { model ->
+            val state = resolveInj(model.id, null, read = false)
+            if (model.id in withoutTable) {
+                assertTrue("$model must stay name-only", state !is InjState.Active)
+            } else {
+                assertTrue("$model must compute", state is InjState.Active)
+            }
+        }
+        assertEquals(TABLED_MODELS.size, INJ_MODELS.size)
     }
 }

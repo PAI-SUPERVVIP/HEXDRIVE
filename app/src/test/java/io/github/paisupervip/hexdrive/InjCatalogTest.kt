@@ -42,11 +42,12 @@ class InjCatalogTest {
 
     @Test
     fun aModelWithoutATableIsNamedButNeverComputed() {
-        val state = resolveInj("p051", null, read = false)
+        // p006/p010 carry volume tables (mm3/st): every other catalog id got a table in Round 10.
+        val state = resolveInj("p006", null, read = false)
         assertTrue("$state must not claim a table", state !is InjState.Active)
-        assertEquals("CT125_K2E-T02", injSelectionLabel(state))
+        assertEquals("Click160_K2SF-T01", injSelectionLabel(state))
         // A manual pick wins over the detected calibration id — it still has no table.
-        assertEquals("CT125_K2E-T02", injSelectionLabel(resolveInj("p051", "0102990D01", read = true)))
+        assertEquals("Click160_K2SF-T01", injSelectionLabel(resolveInj("p006", "0102990D01", read = true)))
     }
 
     @Test
