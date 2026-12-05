@@ -30,7 +30,8 @@ fun injFrom(row: Map<Int, Reading>, model: InjModel): InjReading? {
  * A fuel table the app can compute INJ from. [calPrefix] is the head of the calibration id
  * (`$0904`) that identifies the car the table belongs to, so auto-detection walks the whole
  * registry instead of hardcoding one prefix: adding a model means its table file plus a line
- * in [INJ_MODELS] and [TABLED_MODELS].
+ * in [TABLED_MODELS] (which [INJ_MODELS] follows). An empty prefix means the catalog carries
+ * no calibration id for the model — auto can never find it, the picker is the only way in.
  */
 data class InjModel(val id: String, val label: String, val calPrefix: String, val table: FuelTable)
 
@@ -39,9 +40,6 @@ val PCX150_K97F = InjModel("pcx150", "PCX150_K97F-T01", "010299", PCX150_K97F_TA
 val PCX150_K36F = InjModel("pcx150-k36f", "PCX150 K36F-T01", "010199", PCX150_K36F_TABLE)
 
 val PCX150_K36S = InjModel("pcx150-k36s", "PCX150_K36S-T31", "010218", PCX150_K36S_TABLE)
-
-/** Every table the app ships; auto-detection walks these by calibration id. */
-val INJ_MODELS: List<InjModel> = listOf(PCX150_K97F, PCX150_K36F, PCX150_K36S)
 
 /** Menu wording, shared by the picker and the top bar so the two can never drift apart. */
 const val INJ_AUTO_LABEL = "ตรวจจับอัตโนมัติ"
@@ -65,12 +63,22 @@ sealed interface InjState {
     data object Off : InjState
 }
 
-/** Catalog ids whose factory table ships today; every other catalog id is a name only. */
+/**
+ * Catalog ids whose factory table ships with this build; every other catalog id is a name
+ * only (p006/p010 — volume tables in mm3/st). The three legacy PCX rows keep their old
+ * ids here; the 53 generated models arrive from [NEW_TABLED_MODELS].
+ */
 val TABLED_MODELS: Map<String, InjModel> = mapOf(
     "p019" to PCX150_K36F,
     "p021" to PCX150_K36S,
     "p022" to PCX150_K97F,
-)
+) + NEW_TABLED_MODELS
+
+/**
+ * Every table the app ships, in registry order. Auto-detection walks these by
+ * calibration id; models whose catalog row carries none are hand-pick only.
+ */
+val INJ_MODELS: List<InjModel> = TABLED_MODELS.values.toList()
 
 /** Old stored choices (the picker's ids before the catalog) → the catalog row they mean. */
 val LEGACY_CATALOG_IDS: Map<String, String> = mapOf(
@@ -103,8 +111,9 @@ private fun pick(id: String): InjState? {
 
 private fun auto(calId: String?, read: Boolean): InjState = when {
     !read -> InjState.Off
-    else -> INJ_MODELS.firstOrNull { calId?.take(it.calPrefix.length) == it.calPrefix }
-        ?.let { InjState.Active(it) } ?: InjState.Unmatched
+    else -> INJ_MODELS.firstOrNull {
+        it.calPrefix.isNotEmpty() && calId?.take(it.calPrefix.length) == it.calPrefix
+    }?.let { InjState.Active(it) } ?: InjState.Unmatched
 }
 
 /**
