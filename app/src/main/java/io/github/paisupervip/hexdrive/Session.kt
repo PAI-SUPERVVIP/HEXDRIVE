@@ -142,10 +142,11 @@ class Session(private val context: Context) {
         _inj.value = resolveInj(value, lastCalId, calRead)
     }
 
-    /** INJ needs RPM and MAP every sweep, whether or not the screen watches them. */
-    private fun withInjPids(pids: List<Int>): List<Int> =
-        if (_inj.value !is InjState.Active) pids
-        else pids + listOf(0x0C, 0x0B).filterNot { it in pids }
+    /** INJ needs RPM and the active table's axis — MAP or throttle — every sweep. */
+    private fun withInjPids(pids: List<Int>): List<Int> {
+        val active = _inj.value as? InjState.Active ?: return pids
+        return pids + listOf(0x0C, active.model.table.axisPid).filterNot { it in pids }
+    }
 
     @SuppressLint("MissingPermission")
     fun connect(target: Target) {
@@ -556,11 +557,11 @@ class Recording(val file: File, private val pids: List<Int>, private val injTabl
         rows++
     }
 
-    /** INJ is computed from the row's RPM and MAP; not idle-gated — the CSV records what was read. */
+    /** INJ is computed from the row's RPM and the table's axis; not idle-gated — the CSV records what was read. */
     private fun injCell(row: Map<Int, Reading>): String {
         val table = injTable ?: return ""
         val rpm = row[0x0C]?.value ?: return ""
-        val map = row[0x0B]?.value ?: return ""
-        return String.format(Locale.US, "%.3f", table.pulseMs(rpm, map))
+        val axis = row[table.axisPid]?.value ?: return ""
+        return String.format(Locale.US, "%.3f", table.pulseMs(rpm, axis))
     }
 }

@@ -1,20 +1,30 @@
 package io.github.paisupervip.hexdrive.obd
 
 /**
- * One factory fuel table: RPM x MAP -> injector on-time in microseconds, plus the
+ * One factory fuel table: RPM x axis -> injector on-time in microseconds, plus the
  * injector dead time that turns that on-time into a pulse width. Every model ships
  * its own generated table file; [resolveInj] picks one by the calibration id the
- * ECU reports (or the user's manual choice).
+ * ECU reports (or the user's manual choice). [axisPid] names the live PID the second
+ * axis ([mapAxis]) is read from: manifold pressure for the MAP tables, throttle
+ * position for the alpha-N ones — the parameter names keep their MAP spelling for
+ * every model.
  */
 class FuelTable(
     val rpmAxis: IntArray,
     val mapAxis: IntArray,
     val iapUs: IntArray,
     val deadTimeMs: Double,
+    /**
+     * Which live PID [mapAxis] is read from: `0x0B` manifold pressure (kPa) or
+     * `0x11` throttle position (%). Defaults to `0x0B` so the shipped PCX files are
+     * untouched; every generated table states its own.
+     */
+    val axisPid: Int = 0x0B,
 ) {
     /**
-     * Pulse width in milliseconds: bilinear lookup of [iapUs] by RPM and manifold
-     * pressure, converted to milliseconds and increased by the factory dead time.
+     * Pulse width in milliseconds: bilinear lookup of [iapUs] by RPM and the table's
+     * axis value (manifold pressure in kPa, or throttle percent when [axisPid] is
+     * `0x11`), converted to milliseconds and increased by the factory dead time.
      * Inputs are clamped to the axes; the result is always finite. Engine stopped
      * (rpm <= 0) means nothing is being injected, so it reads 0.0 — the clamp to the
      * lowest row would otherwise report a pulse width that does not exist.

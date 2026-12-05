@@ -14,15 +14,16 @@ val INJ_PID = Pid(INJ_SLOT, "เวลาฉีดน้ำมัน", "ms", 0.0
 data class InjReading(val ms: Double)
 
 /**
- * Computes INJ from a sweep row's RPM (`0x0C`) and MAP (`0x0B`) using [model]'s factory
- * table; null when either reading is missing. The model matters: the same row yields a
- * different pulse width on each table, so the screen and the CSV must agree on which
- * calibration is in force.
+ * Computes INJ from a sweep row's RPM (`0x0C`) and the model table's axis — manifold
+ * pressure (`0x0B`) or throttle position (`0x11`), whichever [FuelTable.axisPid] names —
+ * using [model]'s factory table; null when either reading is missing. The model matters:
+ * the same row yields a different pulse width on each table, so the screen and the CSV
+ * must agree on which calibration is in force.
  */
 fun injFrom(row: Map<Int, Reading>, model: InjModel): InjReading? {
     val rpm = row[0x0C]?.value ?: return null
-    val map = row[0x0B]?.value ?: return null
-    return InjReading(model.table.pulseMs(rpm, map))
+    val axis = row[model.table.axisPid]?.value ?: return null
+    return InjReading(model.table.pulseMs(rpm, axis))
 }
 
 /**
