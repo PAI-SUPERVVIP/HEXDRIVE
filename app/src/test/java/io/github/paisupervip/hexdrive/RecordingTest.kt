@@ -1,5 +1,6 @@
 package io.github.paisupervip.hexdrive
 
+import io.github.paisupervip.hexdrive.obd.FuelTable
 import io.github.paisupervip.hexdrive.obd.PCX150_K36F_TABLE
 import io.github.paisupervip.hexdrive.obd.PCX150_K97F_TABLE
 import io.github.paisupervip.hexdrive.obd.Reading
@@ -97,5 +98,25 @@ class RecordingTest {
             mapOf(0x0C to Reading(3000.0, "3000"), 0x0B to Reading(40.0, "40")),
         )
         assertTrue("CSV is not idle-gated: ${f.readLines()[1]}", f.readLines()[1].split(",").last().matches(Regex("""\d+\.\d{3}""")))
+    }
+
+    @Test
+    fun injCellReadsTheAxisTheTableNames() {
+        // Alpha-N tables read throttle percent (0x11); the PCX-style 0x0B path must not leak in.
+        val alphaN = FuelTable(
+            intArrayOf(1000, 2000), intArrayOf(0, 50, 100),
+            intArrayOf(1000, 1500, 2000, 2500, 3000, 3500), 0.0, axisPid = 0x11,
+        )
+        val withTps = file()
+        Recording(withTps, listOf(0x0C, 0x11), injTable = alphaN).append(
+            mapOf(0x0C to Reading(1500.0, "1500"), 0x11 to Reading(25.0, "25")),
+        )
+        // rpm 1500 & tps 25 sit half-way: (2000 us blended + 0 dead) / 1000 = 2.000 ms
+        assertTrue(withTps.readLines()[1].endsWith(",2.000"))
+        val mapOnly = file()
+        Recording(mapOnly, listOf(0x0C, 0x11), injTable = alphaN).append(
+            mapOf(0x0C to Reading(1500.0, "1500"), 0x0B to Reading(40.0, "40")),
+        )
+        assertTrue(mapOnly.readLines()[1].endsWith(",")) // no throttle in the row: no value
     }
 }
