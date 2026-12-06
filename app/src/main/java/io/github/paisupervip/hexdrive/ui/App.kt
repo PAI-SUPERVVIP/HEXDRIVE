@@ -58,7 +58,6 @@ import io.github.paisupervip.hexdrive.obd.FreezeFrame
 import io.github.paisupervip.hexdrive.obd.Readiness
 import io.github.paisupervip.hexdrive.obd.TestResult
 import io.github.paisupervip.hexdrive.obd.VehicleInfo
-import io.github.paisupervip.hexdrive.obd.injSelectionLabel
 import kotlinx.coroutines.launch
 
 enum class Tab(val label: String, val icon: ImageVector) {
@@ -179,8 +178,6 @@ fun AppRoot(session: Session) {
 @Composable
 private fun ConnectionBar(session: Session, conn: Conn, onLive: Boolean, openConnect: () -> Unit) {
     val voltage by session.voltage.collectAsState()
-    val inj by session.inj.collectAsState()
-    var pickingInj by rememberSaveable { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -202,20 +199,7 @@ private fun ConnectionBar(session: Session, conn: Conn, onLive: Boolean, openCon
             is Conn.Ready -> {
                 Dot(if (conn.info.carOnline) Palette.emerald else Palette.amber)
                 Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                    // The line where the device name used to sit now says which model is in
-                    // force — the detected one, the one we picked, or that there is none.
-                    Row(
-                        Modifier.fillMaxWidth().clickable { pickingInj = true },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            injSelectionLabel(inj),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        Icon(Icons.ChevronDown, null, modifier = Modifier.size(18.dp), tint = Palette.muted)
-                    }
+                    Text(conn.info.target.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         if (conn.info.carOnline) conn.info.protocol else "อะแดปเตอร์พร้อมใช้งาน · รถยังไม่ตอบสนอง",
                         style = MaterialTheme.typography.bodySmall,
@@ -253,7 +237,6 @@ private fun ConnectionBar(session: Session, conn: Conn, onLive: Boolean, openCon
             }
         }
     }
-    if (pickingInj) InjPickerDialog(session) { pickingInj = false }
 }
 
 /** Asks where to save a finished CSV log, whichever screen is showing. */

@@ -10,19 +10,14 @@ import io.github.paisupervip.hexdrive.elm.Elm327
 import io.github.paisupervip.hexdrive.elm.ElmTimeoutException
 import io.github.paisupervip.hexdrive.elm.LinkLostException
 import io.github.paisupervip.hexdrive.elm.Transport
-import io.github.paisupervip.hexdrive.obd.FuelTable
-import io.github.paisupervip.hexdrive.obd.InjReading
-import io.github.paisupervip.hexdrive.obd.InjState
 import io.github.paisupervip.hexdrive.obd.Obd
 import io.github.paisupervip.hexdrive.obd.PROTOCOLS
 import io.github.paisupervip.hexdrive.obd.Probe
 import io.github.paisupervip.hexdrive.obd.ProtocolTry
 import io.github.paisupervip.hexdrive.obd.Reading
 import io.github.paisupervip.hexdrive.obd.Responsiveness
-import io.github.paisupervip.hexdrive.obd.injFrom
 import io.github.paisupervip.hexdrive.obd.isLivePid
 import io.github.paisupervip.hexdrive.obd.pidInfo
-import io.github.paisupervip.hexdrive.obd.resolveInj
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -100,18 +95,6 @@ class Session(private val context: Context) {
     private val _recording = MutableStateFlow<Recording?>(null)
     val recording: StateFlow<Recording?> = _recording.asStateFlow()
 
-    private val _inj = MutableStateFlow(resolveInj(prefs.injOverride, null, read = false))
-    val inj: StateFlow<InjState> = _inj.asStateFlow()
-
-    private val _injReading = MutableStateFlow<InjReading?>(null)
-    val injReading: StateFlow<InjReading?> = _injReading.asStateFlow()
-
-    @Volatile
-    private var lastCalId: String? = null
-
-    @Volatile
-    private var calRead = false
-
     private var transport: Transport? = null
     private var obd: Obd? = null
     private var connectJob: Job? = null
@@ -124,28 +107,6 @@ class Session(private val context: Context) {
     /** Which PIDs the visible screen wants refreshed; empty pauses polling. */
     fun watch(pids: List<Int>) {
         watched = pids
-    }
-
-    /** Reads the calibration ID once per connection; never blocks the Ready state (RF2). */
-    private fun detectInj() {
-        scope.launch {
-            val cal = request { it.calibrationId() }.getOrNull()
-            lastCalId = cal
-            calRead = true
-            _inj.value = resolveInj(prefs.injOverride, cal, read = true)
-        }
-    }
-
-    /** Applies the user's model choice (null = auto, otherwise a model id) immediately. */
-    fun setInjOverride(value: String?) {
-        prefs.injOverride = value
-        _inj.value = resolveInj(value, lastCalId, calRead)
-    }
-
-    /** INJ needs RPM and the active table's axis — MAP or throttle — every sweep. */
-    private fun withInjPids(pids: List<Int>): List<Int> {
-        val active = _inj.value as? InjState.Active ?: return pids
-        return pids + listOf(0x0C, active.model.table.axisPid).filterNot { it in pids }
     }
 
     @SuppressLint("MissingPermission")
@@ -222,8 +183,6 @@ class Session(private val context: Context) {
                 probe.online, probe.error, link.layout,
             ),
         )
-        // Spec §4: detect only when the car actually answered; fire-and-forget (RF2).
-        if (probe.online) detectInj()
     }
 
     /** Re-checks the car after the user switched the ignition on. */
@@ -288,11 +247,6 @@ class Session(private val context: Context) {
         _hidden.value = emptySet()
         _readings.value = emptyMap()
         _voltage.value = null
-        // INJ is learned per car; the next connection re-detects from scratch.
-        _injReading.value = null
-        lastCalId = null
-        calRead = false
-        _inj.value = resolveInj(prefs.injOverride, null, read = false)
     }
 
     private fun closeLink() {
@@ -393,7 +347,7 @@ class Session(private val context: Context) {
                     delay(300)
                 } else {
                     // Hidden rows must heal even when the watch list looks empty.
-                    val sweep = responsiveness.sweep(withInjPids(pids))
+                    val sweep = responsiveness.sweep(pids)
                     if (sweep.isEmpty()) {
                         delay(300)
                     } else {
@@ -423,7 +377,6 @@ class Session(private val context: Context) {
                             row[pid] = reading
                             _readings.update { it + (pid to reading) }
                         }
-                        _injReading.value = (_inj.value as? InjState.Active)?.let { injFrom(row, it.model) }
                         _recording.value?.append(row)
                     }
                 }
@@ -469,10 +422,9 @@ class Session(private val context: Context) {
 
     fun startRecording() {
         val pids = watched.ifEmpty { return }
-        val cols = withInjPids(pids)
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
         val file = RecordingLibrary.uniqueFile(File(context.filesDir, "recordings"), stamp)
-        _recording.value = Recording(file, cols, injTable = (_inj.value as? InjState.Active)?.model?.table)
+        _recording.value = Recording(file, pids)
     }
 
     /** A finished log waiting for the user to choose where to save it. */
@@ -525,43 +477,24 @@ class Prefs(context: Context) {
     var maintenance: String?
         get() = p.getString("maintenance", null)
         set(v) = p.edit().putString("maintenance", v).apply()
-
-    /** Model choice for the INJ readout: null = auto-detect, otherwise a model id. */
-    var injOverride: String?
-        get() = p.getString("injOverride", null)
-        set(v) = p.edit().putString("injOverride", v).apply()
 }
 
-/**
- * One CSV log: one column per PID, one row per polling sweep. [injTable] is the model's table
- * captured when the recording starts — or null for no INJ column — so one file is written
- * against exactly one calibration even if the user switches models mid-recording.
- */
-class Recording(val file: File, private val pids: List<Int>, private val injTable: FuelTable? = null) {
+/** A CSV log: one column per PID, one row per polling sweep. */
+class Recording(val file: File, private val pids: List<Int>) {
     private val start = System.currentTimeMillis()
     var rows = 0
         private set
 
     init {
-        val header = listOf("time_s") + pids.map { p -> pidInfo(p).let { if (it.unit.isEmpty()) it.name else "${it.name} (${it.unit})" } } +
-            if (injTable != null) listOf("INJ (ms)") else emptyList()
+        val header = listOf("time_s") + pids.map { p -> pidInfo(p).let { if (it.unit.isEmpty()) it.name else "${it.name} (${it.unit})" } }
         file.writeText(header.joinToString(",") { "\"$it\"" } + "\n")
     }
 
     fun append(row: Map<Int, Reading>) {
         if (row.isEmpty()) return
         val t = (System.currentTimeMillis() - start) / 1000.0
-        val cells = listOf(String.format(Locale.US, "%.2f", t)) + pids.map { p -> row[p]?.value?.let { String.format(Locale.US, "%.3f", it) }.orEmpty() } +
-            if (injTable != null) listOf(injCell(row)) else emptyList()
+        val cells = listOf(String.format(Locale.US, "%.2f", t)) + pids.map { p -> row[p]?.value?.let { String.format(Locale.US, "%.3f", it) }.orEmpty() }
         file.appendText(cells.joinToString(",") + "\n")
         rows++
-    }
-
-    /** INJ is computed from the row's RPM and the table's axis; not idle-gated — the CSV records what was read. */
-    private fun injCell(row: Map<Int, Reading>): String {
-        val table = injTable ?: return ""
-        val rpm = row[0x0C]?.value ?: return ""
-        val axis = row[table.axisPid]?.value ?: return ""
-        return String.format(Locale.US, "%.3f", table.pulseMs(rpm, axis))
     }
 }

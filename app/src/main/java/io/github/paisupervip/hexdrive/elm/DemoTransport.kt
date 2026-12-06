@@ -215,7 +215,7 @@ class DemoTransport(private val latencyMs: Long = 35, private val car: DemoCar =
             0x07 -> if (cleared) listOf(0x47, 0x00) else listOf(0x47, 0x01, 0x03, 0x00)
             0x09 -> when (pid) {
                 0x02 -> listOf(0x49, 0x02, 0x01) + ascii("DEMO0PENOBD000001", 17)
-                0x04 -> listOf(0x49, 0x04, 0x01) + ascii("0102990D01", 16)
+                0x04 -> listOf(0x49, 0x04, 0x01) + ascii("HEXDRIVE-DEMOCAL", 16)
                 0x06 -> listOf(0x49, 0x06, 0x01, 0x1A, 0x2B, 0x3C, 0x4D)
                 0x0A -> listOf(0x49, 0x0A, 0x01) + ascii("ECM\u0000-EngineControl", 20)
                 else -> null

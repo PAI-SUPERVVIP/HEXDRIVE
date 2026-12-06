@@ -53,13 +53,8 @@ import io.github.paisupervip.hexdrive.AdapterInfo
 import io.github.paisupervip.hexdrive.Conn
 import io.github.paisupervip.hexdrive.RecordingLibrary
 import io.github.paisupervip.hexdrive.Session
-import io.github.paisupervip.hexdrive.obd.INJ_PID
-import io.github.paisupervip.hexdrive.obd.INJ_SLOT
-import io.github.paisupervip.hexdrive.obd.InjState
 import io.github.paisupervip.hexdrive.obd.ProtocolTry
-import io.github.paisupervip.hexdrive.obd.Reading
 import io.github.paisupervip.hexdrive.obd.Units
-import io.github.paisupervip.hexdrive.obd.fmt
 import io.github.paisupervip.hexdrive.obd.gaugeSlots
 import io.github.paisupervip.hexdrive.obd.milText
 import io.github.paisupervip.hexdrive.obd.orderLive
@@ -141,13 +136,8 @@ private fun Dashboard(session: Session, results: Results) {
     val hidden by session.hidden.collectAsState()
     val readings by session.readings.collectAsState()
     val recording by session.recording.collectAsState()
-    val inj by session.inj.collectAsState()
-    val injReading by session.injReading.collectAsState()
-    // The readout is shown at every rpm, so the gauge carries the value straight through.
-    val injGaugeReading = injReading?.let { Reading(it.ms, fmt(it.ms, 2)) }
     var showAll by rememberSaveable { mutableStateOf(false) }
     var revealHidden by rememberSaveable { mutableStateOf(false) }
-    var pickingInj by rememberSaveable { mutableStateOf(false) }
     var dashboard by remember { mutableStateOf(session.prefs.dashboard) }
     var picking by remember { mutableStateOf<Int?>(null) }
 
@@ -188,8 +178,7 @@ private fun Dashboard(session: Session, results: Results) {
     val slots = remember(dashboard, supported, hidden) {
         gaugeSlots(dashboard, gaugeable, MAX_GAUGES)
     }
-    // INJ is a chosen slot value, not a pollable pid, so it never joins the watch list.
-    val watched = if (showAll) ordered else slots.filter { it != INJ_SLOT }
+    val watched = if (showAll) ordered else slots
     DisposableEffect(watched) {
         session.watch(watched)
         onDispose { session.watch(emptyList()) }
@@ -228,12 +217,7 @@ private fun Dashboard(session: Session, results: Results) {
                 items(slots.chunked(columns)) { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         row.forEach { pid ->
-                            val openPicker = { picking = slots.indexOf(pid) }
-                            if (pid == INJ_SLOT) {
-                                Gauge(INJ_PID, injGaugeReading, Modifier.weight(1f), openPicker)
-                            } else {
-                                Gauge(pidInfo(pid), readings[pid], Modifier.weight(1f), openPicker)
-                            }
+                            Gauge(pidInfo(pid), readings[pid], Modifier.weight(1f)) { picking = slots.indexOf(pid) }
                         }
                         repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                     }
@@ -288,31 +272,7 @@ private fun Dashboard(session: Session, results: Results) {
                             }
                             if (i < displayed.lastIndex) HorizontalDivider(color = Palette.outline, modifier = Modifier.padding(horizontal = 16.dp))
                         }
-                        // Last row of the same panel, so it reads like every other value on screen.
-                        if (inj is InjState.Active) {
-                            if (displayed.isNotEmpty() || lamp != null) {
-                                HorizontalDivider(color = Palette.outline, modifier = Modifier.padding(horizontal = 16.dp))
-                            }
-                            Row(
-                                Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text("เวลาฉีดน้ำมัน", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                                Text(
-                                    injReading?.let { "${fmt(it.ms, 2)} ms" } ?: "…",
-                                    style = MaterialTheme.typography.bodyMedium.merge(Numbers),
-                                    color = Palette.sky,
-                                    textAlign = TextAlign.End,
-                                    modifier = Modifier.weight(0.9f),
-                                )
-                            }
-                        }
                     }
-                }
-            }
-            if (inj is InjState.Unmatched) item {
-                TextButton(onClick = { pickingInj = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("เลือกรุ่นรถเพื่อแสดงค่า")
                 }
             }
             item { RecordButton(session, recording != null) }
@@ -333,12 +293,9 @@ private fun Dashboard(session: Session, results: Results) {
             title = { Text("เลือกค่าที่จะแสดงบนมาตรวัดนี้") },
             containerColor = Palette.surface,
             text = {
-                // INJ joins the full list of values this car can show, so any slot can be
-                // swapped to it — and swapped back to rpm, temperature, or anything else.
-                val choices = if (inj is InjState.Active) gaugeable + INJ_SLOT else gaugeable
                 LazyColumn {
-                    items(choices) { pid ->
-                        val info = if (pid == INJ_SLOT) INJ_PID else pidInfo(pid)
+                    items(gaugeable) { pid ->
+                        val info = pidInfo(pid)
                         Text(
                             info.display + if (info.unit.isNotEmpty()) "  ·  ${Units.convert(0.0, info.unit).second}" else "",
                             color = if (pid in slots) Palette.sky else Palette.text,
@@ -417,8 +374,6 @@ private fun Dashboard(session: Session, results: Results) {
             dismissButton = { TextButton(onClick = { confirmingDelete = null }) { Text("ยกเลิก") } },
         )
     }
-
-    if (pickingInj) InjPickerDialog(session) { pickingInj = false }
 }
 
 @Composable
