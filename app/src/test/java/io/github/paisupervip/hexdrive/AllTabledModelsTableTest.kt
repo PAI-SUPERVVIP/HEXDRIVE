@@ -14,7 +14,7 @@ import org.junit.Test
 class AllTabledModelsTableTest {
     @Test
     fun everyTableIsWellFormed() {
-        assertEquals(56, INJ_MODELS.size)
+        assertEquals(57, INJ_MODELS.size)
         INJ_MODELS.forEach { model ->
             val t = model.table
             assertTrue("${model.id} axisPid", t.axisPid == 0x0B || t.axisPid == 0x11)
@@ -29,27 +29,44 @@ class AllTabledModelsTableTest {
     }
 
     @Test
-    fun sixModelsReadMAPAndFiftyReadThrottle() {
+    fun sevenModelsReadMAPAndFiftyReadThrottle() {
         // Factory axes: the PCX family plus ADV160/PCX160 are manifold-pressure tables.
-        assertEquals(6, INJ_MODELS.count { it.table.axisPid == 0x0B })
+        assertEquals(7, INJ_MODELS.count { it.table.axisPid == 0x0B })
         assertEquals(50, INJ_MODELS.count { it.table.axisPid == 0x11 })
     }
 
     @Test
-    fun onlyAdv160CarriesAnAnchorAmongTheNewModels() {
+    fun anchorNotesAreTheOnlySourceOfDeadTimeAmongTheNewModels() {
         // p001.xdf note "Engine ON ig OFF 2.4 ms": 2.400 - 1.476 = 0.924 ms.
+        // p020.xdf carries the same note over the same family table: 2.400 - 1.490 = 0.910 ms.
         // The other 52 new models carry no anchor note, so their tables report the
         // factory cell without an added dead time (disclosed in the report, not guessed).
-        assertEquals(53, NEW_TABLED_MODELS.size)
+        assertEquals(54, NEW_TABLED_MODELS.size)
         NEW_TABLED_MODELS.forEach { (id, model) ->
-            if (id == "p001") assertEquals(0.924, model.table.deadTimeMs, 1e-9)
-            else assertEquals("$id must not invent a dead time", 0.0, model.table.deadTimeMs, 0.0)
+            when (id) {
+                "p001" -> assertEquals(0.924, model.table.deadTimeMs, 1e-9)
+                "p020" -> assertEquals(0.910, model.table.deadTimeMs, 1e-9)
+                else -> assertEquals("$id must not invent a dead time", 0.0, model.table.deadTimeMs, 0.0)
+            }
         }
         val adv = TABLED_MODELS["p001"]!!.table
         assertEquals(1476, adv.iapUs[0])
         assertEquals(35, adv.rpmAxis.size)
         assertEquals(25, adv.mapAxis.size)
         assertEquals(0x0B, adv.axisPid)
+    }
+
+    @Test
+    fun p020ShipsThePcx150FamilyMapTable() {
+        // Byte-identical IAP table to p019, its own TPS table, and the family anchor note.
+        val t = TABLED_MODELS["p020"]!!.table
+        assertEquals(0x0B, t.axisPid)
+        assertEquals(29, t.rpmAxis.size)
+        assertEquals(25, t.mapAxis.size)
+        assertEquals(1490, t.iapUs[0])
+        assertEquals(0.910, t.deadTimeMs, 1e-9)
+        assertEquals(900, t.rpmAxis[0])
+        assertEquals(9600, t.rpmAxis[28])
     }
 
     @Test

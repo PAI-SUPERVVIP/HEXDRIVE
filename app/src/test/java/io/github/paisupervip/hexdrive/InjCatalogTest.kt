@@ -20,7 +20,7 @@ class InjCatalogTest {
     @Test
     fun thePickerIsAutoPlusEveryCatalogModelInOrder() {
         val choices = injChoices()
-        assertEquals(59, choices.size)
+        assertEquals(60, choices.size)
         assertNull(choices.first().first)
         assertEquals("ตรวจจับอัตโนมัติ", choices.first().second)
         assertEquals(CATALOG, choices.drop(1))
@@ -59,7 +59,7 @@ class InjCatalogTest {
     }
 
     companion object {
-        /** Every catalog row the picker must show: id to label, catalog order (p020 is absent). */
+        /** Every catalog row the picker must show: id to label, id order (p020 sits between its siblings). */
         val CATALOG: List<Pair<String, String>> = listOf(
             "p001" to "ADV160_K0WF-T01",
             "p002" to "CLICK110_KVB-S53",
@@ -80,6 +80,7 @@ class InjCatalogTest {
             "p017" to "MSX125_K26-B13",
             "p018" to "MSX125_K26-C31",
             "p019" to "PCX150 K36F-T01",
+            "p020" to "PCX150 K36F (p020)",
             "p021" to "PCX150_K36S-T31",
             "p022" to "PCX150_K97F-T01",
             "p023" to "PCX160_K1ZF-T01",

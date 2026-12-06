@@ -52,7 +52,7 @@ class InjChoicesTest {
 
     @Test
     fun onlyModelsWithACalibrationPrefixAreAutoDetected() {
-        // The catalog carries no calibration ids: those 53 models are reachable only by hand.
+        // The catalog carries no calibration ids: those 54 models are reachable only by hand.
         val prefixes = INJ_MODELS.map { it.calPrefix }.filter { it.isNotEmpty() }
         assertEquals(setOf("010199", "010218", "010299"), prefixes.toSet())
         assertEquals(prefixes.size, prefixes.distinct().size)
