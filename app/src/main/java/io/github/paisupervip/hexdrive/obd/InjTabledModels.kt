@@ -1,9 +1,10 @@
 package io.github.paisupervip.hexdrive.obd
 
 /**
- * The 53 catalog models whose factory fuel tables ship with this build, keyed by
- * catalog id. p006/p010 are absent (volume tables, mm3/st); the three PCX tables
- * keep their legacy ids in Inj.kt.
+ * The 54 models whose factory fuel tables ship with this build, keyed by
+ * model id. p006/p010 are absent (volume tables, mm3/st); p020 ships from its
+ * xdf/bin although catalog.json has no row for it; the three PCX tables keep
+ * their legacy ids in Inj.kt.
  * Generated from catalog.json + xdf/bin; do not hand-edit.
  */
 val NEW_TABLED_MODELS: Map<String, InjModel> = mapOf(
@@ -23,6 +24,7 @@ val NEW_TABLED_MODELS: Map<String, InjModel> = mapOf(
     "p016" to InjModel("p016", "MSX125_K26-B02", "", MSX125_K26_B02_TABLE),
     "p017" to InjModel("p017", "MSX125_K26-B13", "", MSX125_K26_B13_TABLE),
     "p018" to InjModel("p018", "MSX125_K26-C31", "", MSX125_K26_C31_TABLE),
+    "p020" to InjModel("p020", "PCX150 K36F (p020)", "", PCX150_K36F_P020_TABLE),
     "p023" to InjModel("p023", "PCX160_K1ZF-T01", "", PCX160_K1ZF_T01_TABLE),
     "p024" to InjModel("p024", "PCX160_K1ZF-T11", "", PCX160_K1ZF_T11_TABLE),
     "p025" to InjModel("p025", "PCX160_K1ZP-T51", "", PCX160_K1ZP_T51_TABLE),

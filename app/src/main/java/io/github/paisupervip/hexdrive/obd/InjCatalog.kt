@@ -4,9 +4,10 @@ package io.github.paisupervip.hexdrive.obd
 data class CatalogModel(val id: String, val label: String)
 
 /**
- * Every model in the vehicle catalog — 58 entries, ids p001–p059 with p020 absent — in
- * catalog order. The picker offers all of them; only the subset in [TABLED_MODELS] can
- * compute INJ, while the rest resolve to [InjState.Selected]: a name until a table ships.
+ * Every model the picker offers — the 58 catalog.json rows plus p020 (in the shared
+ * files but absent from catalog.json), 59 entries in id order. Only the subset in
+ * [TABLED_MODELS] can compute INJ, while the rest resolve to [InjState.Selected]:
+ * a name until a table ships.
  * Generated from catalog.json; regenerate rather than hand-edit the rows.
  */
 val CATALOG_MODELS: List<CatalogModel> = listOf(
@@ -29,6 +30,8 @@ val CATALOG_MODELS: List<CatalogModel> = listOf(
     CatalogModel("p017", "MSX125_K26-B13"),
     CatalogModel("p018", "MSX125_K26-C31"),
     CatalogModel("p019", "PCX150 K36F-T01"),
+    // p020 has no catalog.json row: added from its xdf/bin under the label chosen in Round 10b.
+    CatalogModel("p020", "PCX150 K36F (p020)"),
     CatalogModel("p021", "PCX150_K36S-T31"),
     CatalogModel("p022", "PCX150_K97F-T01"),
     CatalogModel("p023", "PCX160_K1ZF-T01"),
