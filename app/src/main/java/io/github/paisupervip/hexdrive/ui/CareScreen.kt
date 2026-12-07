@@ -175,7 +175,7 @@ fun CareScreen(session: Session, notify: (String) -> Unit) {
 
 private fun intervalText(i: CareItem) = listOfNotNull(
     i.everyKm?.let { "${grouped(it)} km" },
-    i.everyMonths?.let { if (it % 12 == 0) "${it / 12} yr" else "$it mo" },
+    i.everyMonths?.let { if (it % 12 == 0) "${it / 12} ปี" else "$it เดือน" },
 ).joinToString(" / ").ifEmpty { "ไม่กำหนดระยะ" }
 
 @Composable
@@ -253,7 +253,7 @@ private fun ItemDialog(
                 FilledTonalButton(
                     onClick = { onSave(current().copy(lastKm = odometerKm ?: lastKm.toIntOrNull(), lastMillis = System.currentTimeMillis())) },
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("ทำวันนี้" + (odometerKm?.let { " at ${grouped(it)} km" } ?: "")) }
+                ) { Text("ทำวันนี้" + (odometerKm?.let { " ที่ ${grouped(it)} km" } ?: "")) }
                 if (item.id >= 0) TextButton(onClick = onDelete) { Text("ลบรายการ", color = Palette.crimson) }
             }
         },

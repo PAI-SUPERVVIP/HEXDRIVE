@@ -178,14 +178,14 @@ fun ConnectScreen(session: Session, conn: Conn) {
                 enabled = !busy,
                 modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),
                 contentPadding = PaddingValues(vertical = 16.dp),
-            ) { Text("เชื่อมต่อ to ${last.name}") }
+            ) { Text("เชื่อมต่อ ${last.name}") }
         }
         when {
             adapter == null -> item { Notice("อุปกรณ์นี้ไม่มี Bluetooth", null) {} }
             !granted -> item {
                 Notice(
-                    if (Build.VERSION.SDK_INT >= 31) "อนุญาต \"Nearby devices\" so HEXDRIVE can find and talk to the adapter."
-                    else "อนุญาต location access. Android 11 and older require it for Bluetooth LE scanning; HEXDRIVE never reads your location.",
+                    if (Build.VERSION.SDK_INT >= 31) "อนุญาต \"Nearby devices\" เพื่อให้ HEXDRIVE ค้นหาและสื่อสารกับอะแดปเตอร์ได้"
+                    else "อนุญาตการเข้าถึงตำแหน่ง Android 11 และเก่ากว่าจำเป็นต้องใช้เพื่อสแกน Bluetooth LE และ HEXDRIVE ไม่เคยอ่านตำแหน่งของคุณ",
                     "อนุญาต",
                 ) { askPermissions.launch(permissionsNeeded()) }
             }
@@ -206,7 +206,7 @@ fun ConnectScreen(session: Session, conn: Conn) {
                 }
                 if (nearbySorted.isEmpty()) item {
                     Text(
-                        if (scanning) "Looking for adapters…" else "ไม่พบอุปกรณ์ ตรวจสอบว่าไฟอะแดปเตอร์ติดอยู่หรือไม่",
+                        if (scanning) "กำลังค้นหาอุปกรณ์…" else "ไม่พบอุปกรณ์ ตรวจสอบว่าไฟอะแดปเตอร์ติดอยู่หรือไม่",
                         color = Palette.muted,
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 4.dp),

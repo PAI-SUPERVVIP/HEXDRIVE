@@ -73,7 +73,7 @@ fun VehicleScreen(session: Session, r: Results, notify: (String) -> Unit, openCo
             r.status = STATUS_PIDS.filter { it in supported }.mapNotNull { pid ->
                 o.readPid(pid)?.let { bytes -> val info = pidInfo(pid); pid to Units.show(info, info.decode(bytes)) }
             }
-        }.onFailure { notify(it.message ?: "Read failed") }
+        }.onFailure { notify(it.message ?: "อ่านค่าสถานะไม่สำเร็จ") }
         loading = false
     }
 
@@ -121,7 +121,7 @@ fun VehicleScreen(session: Session, r: Results, notify: (String) -> Unit, openCo
                 TestsCard(r.tests, r.testsRan, testing) {
                     testing = true
                     scope.launch {
-                        session.request { r.tests = it.tests() }.onFailure { notify(it.message ?: "Test read failed") }
+                        session.request { r.tests = it.tests() }.onFailure { notify(it.message ?: "อ่านผลการทดสอบไม่สำเร็จ") }
                         r.testsRan = true
                         testing = false
                     }
@@ -171,7 +171,7 @@ private fun TestsCard(tests: List<TestResult>?, ran: Boolean, running: Boolean, 
         when {
             !ran -> {
                 Text(
-                    "The car's own self-tests จาก catalyst, oxygen sensors, EGR, misfire and more, with the limits it judges them against (service \$06).",
+                    "ผลทดสอบที่รถทำเอง ครอบคลุมเซนเซอร์ออกซิเจน EGR การติดเครื่องสะดุด และอื่น ๆ พร้อมค่าขีดจำกัดที่ใช้ตัดสิน (เซอร์วิส \$06).",
                     color = Palette.muted,
                     style = MaterialTheme.typography.bodyMedium,
                 )

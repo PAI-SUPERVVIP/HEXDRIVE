@@ -36,7 +36,7 @@ class Elm327(private val transport: Transport) {
                 @Suppress("UNREACHABLE_CODE")
                 false
             } catch (e: ClosedReceiveChannelException) {
-                throw LinkLostException(e.message ?: "Link closed")
+                throw LinkLostException(e.message ?: "ลิงก์ถูกปิด")
             } catch (e: LinkLostException) {
                 throw e
             }
@@ -49,7 +49,7 @@ class Elm327(private val transport: Transport) {
                 try {
                     while (true) if (transport.input.receive().any { it.toInt() == '>'.code }) break
                 } catch (e: ClosedReceiveChannelException) {
-                    throw LinkLostException(e.message ?: "Link closed")
+                    throw LinkLostException(e.message ?: "ลิงก์ถูกปิด")
                 }
             }
         }

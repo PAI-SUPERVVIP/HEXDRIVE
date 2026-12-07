@@ -23,12 +23,12 @@ private const val DAY = 86_400_000L
 
 /** Generic starting points; the owner's manual is the authority for a specific car. */
 val DEFAULT_CARE = listOf(
-    CareItem(1, "Engine oil & filter", 10_000, 12),
-    CareItem(2, "Engine air filter", 20_000, null),
-    CareItem(3, "Cabin filter", 20_000, null),
-    CareItem(4, "Spark plugs", 60_000, null),
-    CareItem(5, "Brake fluid", null, 24),
-    CareItem(6, "Coolant", 50_000, null),
+    CareItem(1, "น้ำมันเครื่องและไส้กรอง", 10_000, 12),
+    CareItem(2, "ไส้กรองอากาศเครื่องยนต์", 20_000, null),
+    CareItem(3, "ไส้กรองห้องโดยสาร", 20_000, null),
+    CareItem(4, "หัวเทียน", 60_000, null),
+    CareItem(5, "น้ำมันเบรก", null, 24),
+    CareItem(6, "น้ำหล่อเย็น", 50_000, null),
 )
 
 fun dueMillis(lastMillis: Long, months: Int): Long =
@@ -47,7 +47,7 @@ fun CareItem.status(odometerKm: Int?, now: Long): CareStatus {
     if (everyKm != null && lastKm != null && odometerKm != null) {
         val left = lastKm + everyKm - odometerKm
         fraction = left.toDouble() / everyKm
-        parts += if (left >= 0) "${grouped(left)} km left" else "${grouped(-left)} km overdue"
+        parts += if (left >= 0) "เหลือ ${grouped(left)} km" else "เกินกำหนด ${grouped(-left)} km"
     }
     if (everyMonths != null && lastMillis != null) {
         val due = dueMillis(lastMillis, everyMonths)
@@ -55,23 +55,23 @@ fun CareItem.status(odometerKm: Int?, now: Long): CareStatus {
         val f = daysLeft / (everyMonths * 30.44)
         fraction = fraction?.coerceAtMost(f) ?: f
         parts += when {
-            daysLeft < 0 -> "${span(-daysLeft)} overdue"
-            daysLeft == 0 -> "due today"
-            else -> "${span(daysLeft)} left"
+            daysLeft < 0 -> "เกินกำหนด ${span(-daysLeft)}"
+            daysLeft == 0 -> "ครบกำหนดวันนี้"
+            else -> "เหลืออีก ${span(daysLeft)}"
         }
     }
     if (parts.isEmpty()) {
         val noOdo = everyKm != null && lastKm != null && odometerKm == null
-        return CareStatus(null, if (noOdo) "Enter the odometer to track" else "Tap to record the last service")
+        return CareStatus(null, if (noOdo) "กรุณากรอกเลขไมล์เพื่อติดตาม" else "แตะเพื่อบันทึกการบำรุงรักษาครั้งล่าสุด")
     }
     return CareStatus(fraction, parts.joinToString(" · "))
 }
 
 private fun span(days: Int): String = when {
-    days >= 60 -> "${(days / 30.44).roundToInt()} months"
-    days >= 14 -> "${days / 7} weeks"
-    days == 1 -> "1 day"
-    else -> "$days days"
+    days >= 60 -> "${(days / 30.44).roundToInt()} เดือน"
+    days >= 14 -> "${days / 7} สัปดาห์"
+    days == 1 -> "1 วัน"
+    else -> "$days วัน"
 }
 
 fun grouped(n: Int): String = "%,d".format(n).replace(',', ' ')

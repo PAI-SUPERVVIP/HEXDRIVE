@@ -77,7 +77,7 @@ class BleTransport(private val context: Context, private val device: BluetoothDe
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
             val pick = pickCharacteristics(g)
             if (pick == null) {
-                ready.completeExceptionally(LinkLostException("No serial service found on this device"))
+                ready.completeExceptionally(LinkLostException("ไม่พบบริการ serial บนอุปกรณ์นี้"))
                 return
             }
             val (notify, write) = pick
@@ -151,12 +151,12 @@ class BleTransport(private val context: Context, private val device: BluetoothDe
             gatt = null
             if (attempt == 0) delay(600)
         }
-        throw LinkLostException("Could not open Bluetooth LE link to ${device.address}")
+        throw LinkLostException("เปิดลิงก์ Bluetooth LE ไปยัง ${device.address} ไม่ได้")
     }
 
     override suspend fun write(data: ByteArray) {
-        val g = gatt ?: throw LinkLostException("Not connected")
-        val c = writer ?: throw LinkLostException("Not connected")
+        val g = gatt ?: throw LinkLostException("ยังไม่ได้เชื่อมต่อ")
+        val c = writer ?: throw LinkLostException("ยังไม่ได้เชื่อมต่อ")
         val type = if (c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE != 0) {
             BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
         } else {
@@ -179,8 +179,8 @@ class BleTransport(private val context: Context, private val device: BluetoothDe
                 if (queued) break
                 delay(20) // the stack is busy with a previous operation
             }
-            if (!queued) throw LinkLostException("Bluetooth LE write rejected")
-            withTimeoutOrNull(2_000) { writeAck.receive() } ?: throw LinkLostException("Bluetooth LE write timed out")
+            if (!queued) throw LinkLostException("การเขียน Bluetooth LE ถูกปฏิเสธ")
+            withTimeoutOrNull(2_000) { writeAck.receive() } ?: throw LinkLostException("การเขียน Bluetooth LE หมดเวลา")
         }
     }
 
@@ -226,7 +226,7 @@ class ClassicTransport(private val device: BluetoothDevice) : BaseTransport() {
                 runCatching { s.close() }
             }
         }
-        throw LinkLostException("Could not open Bluetooth serial link: ${last?.message ?: "unknown error"}")
+        throw LinkLostException("เปิดลิงก์ serial Bluetooth ไม่ได้: ${last?.message ?: "ไม่ทราบสาเหตุ"}")
     }
 
     private fun startReader(s: BluetoothSocket) = thread(name = "obd-rfcomm-reader", isDaemon = true) {
@@ -244,12 +244,12 @@ class ClassicTransport(private val device: BluetoothDevice) : BaseTransport() {
     }
 
     override suspend fun write(data: ByteArray) = withContext(Dispatchers.IO) {
-        val s = socket ?: throw LinkLostException("Not connected")
+        val s = socket ?: throw LinkLostException("ยังไม่ได้เชื่อมต่อ")
         try {
             s.outputStream.write(data)
             s.outputStream.flush()
         } catch (e: IOException) {
-            throw LinkLostException("Bluetooth serial write failed: ${e.message}")
+            throw LinkLostException("เขียนข้อมูล serial Bluetooth ไม่สำเร็จ: ${e.message}")
         }
     }
 

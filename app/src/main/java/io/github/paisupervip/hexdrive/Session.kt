@@ -34,7 +34,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class LinkKind(val label: String) { BLE("Bluetooth LE"), CLASSIC("Bluetooth Classic"), DEMO("Demo") }
+enum class LinkKind(val label: String) { BLE("Bluetooth LE"), CLASSIC("Bluetooth Classic"), DEMO("จำลอง") }
 
 data class Target(val kind: LinkKind, val address: String, val name: String)
 
@@ -140,12 +140,12 @@ class Session(private val context: Context) {
      */
     @SuppressLint("MissingPermission")
     private suspend fun openLink(target: Target, onStep: (String) -> Unit): Link {
-        onStep("Opening ${target.kind.label} link")
+        onStep("กำลังเปิดลิงก์ ${target.kind.label}")
         val t = when (target.kind) {
             LinkKind.DEMO -> DemoTransport()
             else -> {
                 val manager = context.getSystemService(BluetoothManager::class.java)
-                val adapter = manager?.adapter ?: throw LinkLostException("This device has no Bluetooth")
+                val adapter = manager?.adapter ?: throw LinkLostException("อุปกรณ์นี้ไม่มี Bluetooth")
                 val device = adapter.getRemoteDevice(target.address)
                 if (target.kind == LinkKind.BLE) BleTransport(context, device) else ClassicTransport(device)
             }
@@ -156,24 +156,24 @@ class Session(private val context: Context) {
         elm.onTraffic = { sent, received -> if (logTraffic) appendTerminal(sent, received) }
         val o = Obd(elm).also { it.protocolChoice = prefs.protocol }
         obd = o
-        onStep("Setting up the adapter")
+        onStep("กำลังตั้งค่าอะแดปเตอร์")
         val version = o.resetAdapter()
         val description = o.adapterDescription()
         _voltage.value = o.voltage()
-        onStep("Talking to the car")
+        onStep("กำลังสื่อสารกับรถ")
         return Link(target, version, description, (t as? BleTransport)?.layout)
     }
 
     /** Asks the car what it answers; needs the link [openLink] just established. */
     private suspend fun runProbe(@Suppress("UNUSED_PARAMETER") link: Link): Probe {
-        val o = obd ?: throw LinkLostException("Not connected")
+        val o = obd ?: throw LinkLostException("ยังไม่ได้เชื่อมต่อ")
         return o.probe()
     }
 
     /** Publishes the probe result. `_supported` is written only when the car answered (RF6). */
     private suspend fun publish(link: Link, probe: Probe) {
         if (probe.online) {
-            val o = obd ?: throw LinkLostException("Not connected")
+            val o = obd ?: throw LinkLostException("ยังไม่ได้เชื่อมต่อ")
             _supported.value = o.supported(1).filter(::isLivePid)
         }
         _conn.value = Conn.Ready(
@@ -189,7 +189,7 @@ class Session(private val context: Context) {
     fun retryCar() {
         val ready = _conn.value as? Conn.Ready ?: return
         scope.launch {
-            _conn.value = Conn.Busy(ready.info.target, "Talking to the car")
+            _conn.value = Conn.Busy(ready.info.target, "กำลังสื่อสารกับรถ")
             val result = request { o ->
                 val probe = o.probe()
                 if (probe.online) _supported.value = o.supported(1).filter(::isLivePid)
@@ -210,7 +210,7 @@ class Session(private val context: Context) {
         scope.launch {
             val target = ready.info.target
             val result = request { o ->
-                val tried = o.scanProtocols { n -> _conn.value = Conn.Busy(target, "Trying protocol $n of ${PROTOCOLS.size - 1}") }
+                val tried = o.scanProtocols { n -> _conn.value = Conn.Busy(target, "กำลังลองโปรโตคอล $n จาก ${PROTOCOLS.size - 1}") }
                 val found = tried.lastOrNull()?.takeIf { it.error == null }
                 if (found != null) {
                     prefs.protocol = found.protocol
@@ -260,7 +260,7 @@ class Session(private val context: Context) {
      * a single timeout is reported to the caller without dropping the connection.
      */
     suspend fun <T> request(block: suspend (Obd) -> T): Result<T> {
-        val o = obd ?: return Result.failure(LinkLostException("Not connected"))
+        val o = obd ?: return Result.failure(LinkLostException("ยังไม่ได้เชื่อมต่อ"))
         return try {
             Result.success(block(o))
         } catch (e: LinkLostException) {
@@ -272,7 +272,7 @@ class Session(private val context: Context) {
     }
 
     private fun linkLost(reason: String?) {
-        val msg = "Connection lost${reason?.let { ": $it" } ?: ""}"
+        val msg = "การเชื่อมต่อขาด${reason?.let { ": $it" } ?: ""}"
         when (val c = _conn.value) {
             // Only a live Ready link starts a retry: a reconnect already running
             // (Reconnecting) or an explicit disconnect (Idle) must not spawn another
@@ -309,7 +309,7 @@ class Session(private val context: Context) {
                 val ok = try {
                     val link = openLink(target) { /* narrate nowhere: stay on Reconnecting */ }
                     val probe = runProbe(link)
-                    if (!probe.online) throw LinkLostException("the car is not answering")
+                    if (!probe.online) throw LinkLostException("รถไม่ตอบสนอง")
                     publish(link, probe)
                     true
                 } catch (e: kotlinx.coroutines.CancellationException) {
@@ -324,7 +324,7 @@ class Session(private val context: Context) {
                 closeLink()
                 attempt++
             }
-            _conn.value = Conn.Failed(target, "Connection lost${reason?.let { ": $it" } ?: ""}")
+            _conn.value = Conn.Failed(target, "การเชื่อมต่อขาด${reason?.let { ": $it" } ?: ""}")
         }
     }
 
@@ -332,7 +332,7 @@ class Session(private val context: Context) {
     fun cancelReconnect() {
         reconnectJob?.cancel()
         val r = _conn.value as? Conn.Reconnecting ?: return
-        _conn.value = Conn.Failed(r.target, "Connection lost${r.reason?.let { ": $it" } ?: ""}")
+        _conn.value = Conn.Failed(r.target, "การเชื่อมต่อขาด${r.reason?.let { ": $it" } ?: ""}")
     }
 
     private fun startPolling() {
@@ -360,7 +360,7 @@ class Session(private val context: Context) {
                                 if (obd == null) return@launch
                                 // A probe miss is the ECU staying silent, not a dead link.
                                 if (!probed && ++timeouts >= 3) {
-                                    linkLost("the adapter stopped answering")
+                                    linkLost("อะแดปเตอร์หยุดตอบสนอง")
                                     return@launch
                                 }
                                 if (responsiveness.miss(pid)) _hidden.value = responsiveness.hiddenIds

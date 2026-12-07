@@ -124,7 +124,7 @@ fun CodesScreen(session: Session, r: Results, notify: (String) -> Unit, openConn
             item {
                 Panel(Modifier.widthIn(max = 720.dp)) {
                     Text(
-                        ff.dtc?.let { "Conditions when $it was recorded" } ?: "Conditions when the fault was recorded",
+                        ff.dtc?.let { "เงื่อนไขขณะบันทึก $it" } ?: "เงื่อนไขขณะเกิดข้อผิดพลาด",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Palette.muted,
                     )
